@@ -663,6 +663,7 @@ function draw(){
 }
 resize();target=Math.floor(Math.random()*COLORS.length);hud();
 requestAnimationFrame(frame);
+if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
 </script>
 </body>
 </html>
