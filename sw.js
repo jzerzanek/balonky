@@ -1,6 +1,7 @@
 // Service worker: hra funguje offline.
-// Při změně hry zvyš CACHE (např. v2), aby se stará verze zahodila.
-const CACHE = 'balonky-v1';
+// Verze se bere z URL (sw.js?v=...), kterou nastavuje VERSION v index.html.
+// Nová verze = nový service worker = nová cache, stará se smaže.
+const CACHE = 'balonky-' + (new URL(self.location).searchParams.get('v') || '0');
 const FILES = [
   './',
   './index.html',
