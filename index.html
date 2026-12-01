@@ -65,6 +65,7 @@ button.sec{background:transparent;color:var(--ink);padding:8px 18px;margin-top:1
 #menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;z-index:4}
 #menu.hide{display:none}
 #menu .box{background:var(--card);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;text-align:center;box-shadow:0 8px 30px #0003}
+#ver{opacity:.55;font-size:.75rem}
 #menu h1{margin:0 0 4px;font-size:1.7rem}
 #menu button{width:100%;font-size:1.3rem}
 .em{font-size:2rem;vertical-align:middle}
@@ -91,7 +92,7 @@ body.inflate #icount{display:block}
 </div>
 <div id="stage">
   <canvas id="c"></canvas>
-  <div id="menu"><div class="box"><h1>Vyber hru</h1><button id="mPop" type="button"><span class="em">🎈</span> Praskání</button><button id="mInf" type="button"><span class="em">💨</span> Foukání</button></div></div>
+  <div id="menu"><div class="box"><h1>Vyber hru</h1><button id="mPop" type="button"><span class="em">🎈</span> Praskání</button><button id="mInf" type="button"><span class="em">💨</span> Foukání</button><small id="ver"></small></div></div>
   <button id="pump" type="button" aria-label="Nafouknout"><svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true"><g fill="#fff"><rect x="28" y="4" width="24" height="8" rx="4"/><rect x="37" y="12" width="6" height="24"/><rect x="24" y="36" width="32" height="32" rx="5"/><rect x="18" y="66" width="44" height="8" rx="4"/></g></svg></button>
   
   <div id="icount">🎈 0</div>
@@ -109,6 +110,7 @@ body.inflate #icount{display:block}
   </div></div>
 </div>
 <script>
+const VERSION='1.0.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -661,8 +663,9 @@ function draw(){
   for(const q of texts){cx.globalAlpha=Math.min(1,q.t/.4);cx.fillStyle=q.c;cx.fillText(q.s,q.x,q.y);}
   cx.globalAlpha=1;
 }
-resize();target=Math.floor(Math.random()*COLORS.length);hud();
+$('ver').textContent='verze '+VERSION;resize();target=Math.floor(Math.random()*COLORS.length);hud();
 requestAnimationFrame(frame);
+if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js?v='+VERSION).catch(()=>{});});
 </script>
 </body>
 </html>
