@@ -110,7 +110,7 @@ body.inflate #icount{display:block}
   </div></div>
 </div>
 <script>
-const VERSION='1.0.1'; // při každé změně hry zvyš (řídí i cache v sw.js)
+const VERSION='1.0.2'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -260,7 +260,7 @@ function inflateStep(dt){
       }
     }
     else if(b&&inf.end==='twist'){
-      b.sw=0;const tt=inf.t,f=Math.max(.15,1-.85*tt/2);b.r=inf.r0*f;b.ry=inf.ry0*f;b.rx=inf.rx0*f;
+      b.sw=0;const tt=inf.t,f=Math.max(.08,Math.exp(-1.8*tt));b.r=inf.r0*f;b.ry=inf.ry0*f;b.rx=inf.rx0*f;
       b.x=W/2+Math.sin(tt*6.5)*W*.3*Math.min(1,tt*1.5);
       b.y=H*.37+Math.sin(tt*10+1)*50-tt*tt*140;
     }
