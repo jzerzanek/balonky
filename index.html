@@ -110,7 +110,7 @@ body.inflate #icount{display:block}
   </div></div>
 </div>
 <script>
-const VERSION='1.2.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
+const VERSION='1.2.1'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -374,9 +374,10 @@ function pump(){
     
   }
 }
-// Konce Foukání. Strašidelné (čertík, pirát) jsou vypnuté; pro starší děti stačí SCARY_ENDS=true.
+// Konce Foukání. Strašidelné konce jsou vypnuté; pro starší děti stačí SCARY_ENDS=true.
+// Patří sem čertík, pirát a „twist“ (balonek se zmenšuje a lítá po obrazovce).
 const SCARY_ENDS=false;
-const ENDS=['pop','fly','laugh','sneeze','twist','cry','rainbow','santa','kiss','joy'].concat(SCARY_ENDS?['devil','pirate']:[]);
+const ENDS=['pop','fly','laugh','sneeze','cry','rainbow','santa','kiss','joy'].concat(SCARY_ENDS?['twist','devil','pirate']:[]);
 function finish(){
   const b=inf.b,pool=ENDS.filter(x=>x!==inf.end);
   inf.end=pool[Math.floor(Math.random()*pool.length)];inf.t=0;inf.hold=false;clearTimeout(inf.ht);compStop();
