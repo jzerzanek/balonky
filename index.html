@@ -62,12 +62,29 @@ body.pop #hud>div:first-child{margin-top:0;margin-left:56px}
 #bestv{font-size:1.2em;line-height:1}
 #hud #bestv small{font-size:.54em}
 button.sec{background:transparent;color:var(--ink);padding:8px 18px;margin-top:10px;border:2px solid currentColor;line-height:0}
-#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;z-index:4}
-#menu.hide{display:none}
-#menu .box{background:var(--card);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;text-align:center;box-shadow:0 8px 30px #0003}
+#menu,#settings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;z-index:4}
+#menu.hide,#settings.hide{display:none}
+#menu .box,#settings .box{background:var(--card);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px;text-align:center;box-shadow:0 8px 30px #0003}
 #ver{opacity:.55;font-size:.75rem}
-#menu h1{margin:0 0 4px;font-size:1.7rem}
-#menu button{width:100%;font-size:1.3rem}
+#menu h1,#settings h1{margin:0 0 4px;font-size:1.7rem}
+#menu button,#settings button{width:100%;font-size:1.3rem}
+#menu button.gear,#settings button.gear{background:transparent;color:var(--ink);border:2px solid currentColor;font-size:1rem;padding:8px 16px;position:relative;overflow:hidden}
+#menu button.gear{margin-top:34px}
+.gear .gfill{position:absolute;left:0;top:0;bottom:0;width:0;background:currentColor;opacity:.18;pointer-events:none}
+.gear .gt{position:relative}
+#gearHint{font-size:.75rem;opacity:.7;margin:-8px 0 0}
+#settings .box{max-width:340px;text-align:center}
+#settings .sect{text-align:left;display:flex;flex-direction:column;gap:10px}
+#settings .sect h4{margin:0;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;opacity:.65}
+.opt{display:flex;gap:12px;align-items:flex-start;cursor:pointer;text-align:left}
+.opt input{position:absolute;opacity:0;width:0;height:0}
+.opt .bx{flex:none;width:34px;height:34px;border-radius:10px;border:3px solid currentColor;display:grid;place-items:center}
+.opt .bx::after{content:"";width:16px;height:9px;border-left:4px solid #fff;border-bottom:4px solid #fff;transform:rotate(-45deg) translate(1px,-1px);opacity:0}
+.opt input:checked + .bx{background:var(--accent);border-color:var(--accent)}
+.opt input:checked + .bx::after{opacity:1}
+.opt input:focus-visible + .bx{outline:3px solid var(--ink);outline-offset:3px}
+.opt b{display:block;font-size:1.02rem}
+.opt small{display:block;font-size:.82rem;opacity:.8;line-height:1.35;margin-top:2px;font-weight:600}
 .em{font-size:2rem;vertical-align:middle}
 #pump{display:none;position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:132px;height:132px;border-radius:50%;padding:0;box-shadow:0 6px 0 #0003;touch-action:manipulation}
 body.inflate #pump{display:block}
@@ -92,7 +109,15 @@ body.inflate #icount{display:block}
 </div>
 <div id="stage">
   <canvas id="c"></canvas>
-  <div id="menu"><div class="box"><h1>Vyber hru</h1><button id="mPop" type="button"><span class="em">🎈</span> Praskání</button><button id="mInf" type="button"><span class="em">💨</span> Foukání</button><small id="ver"></small></div></div>
+  <div id="menu"><div class="box"><h1>Vyber hru</h1><button id="mPop" type="button"><span class="em">🎈</span> Praskání</button><button id="mInf" type="button"><span class="em">💨</span> Foukání</button><button id="gear" class="gear" type="button"><span class="gfill" id="gfill"></span><span class="gt">⚙️ Nastavení</span></button><p id="gearHint" hidden>Podrž 1,5 s</p><small id="ver"></small></div></div>
+  <div id="settings" class="hide"><div class="box">
+    <h1>Nastavení</h1>
+    <div class="sect">
+      <h4>Foukání</h4>
+      <label class="opt" for="scary"><input type="checkbox" id="scary"><span class="bx" aria-hidden="true"></span><span><b>Strašidelné konce</b><small>Čertík, pirát a balonek, který se zmenšuje a lítá po obrazovce. Pro nejmenší nech vypnuté.</small></span></label>
+    </div>
+    <button id="setBack" class="gear" type="button">← Zpět</button>
+  </div></div>
   <button id="pump" type="button" aria-label="Nafouknout"><svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true"><g fill="#fff"><rect x="28" y="4" width="24" height="8" rx="4"/><rect x="37" y="12" width="6" height="24"/><rect x="24" y="36" width="32" height="32" rx="5"/><rect x="18" y="66" width="44" height="8" rx="4"/></g></svg></button>
   
   <div id="icount">🎈 0</div>
@@ -110,7 +135,7 @@ body.inflate #icount{display:block}
   </div></div>
 </div>
 <script>
-const VERSION='1.2.1'; // při každé změně hry zvyš (řídí i cache v sw.js)
+const VERSION='1.3.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -374,12 +399,15 @@ function pump(){
     
   }
 }
-// Konce Foukání. Strašidelné konce jsou vypnuté; pro starší děti stačí SCARY_ENDS=true.
-// Patří sem čertík, pirát a „twist“ (balonek se zmenšuje a lítá po obrazovce).
-const SCARY_ENDS=false;
-const ENDS=['pop','fly','laugh','sneeze','cry','rainbow','santa','kiss','joy'].concat(SCARY_ENDS?['twist','devil','pirate']:[]);
+// Konce Foukání. Strašidelné konce (čertík, pirát a „twist“, kdy se balonek zmenšuje a lítá
+// po obrazovce) se zapínají v Nastavení; ve výchozím stavu jsou vypnuté.
+let scary=false;
+try{scary=localStorage.getItem('balonky-scary')==='1'}catch(e){}
+const BASE_ENDS=['pop','fly','laugh','sneeze','cry','rainbow','santa','kiss','joy'];
+const SCARY_LIST=['twist','devil','pirate'];
+function endsNow(){return scary?BASE_ENDS.concat(SCARY_LIST):BASE_ENDS;}
 function finish(){
-  const b=inf.b,pool=ENDS.filter(x=>x!==inf.end);
+  const b=inf.b,pool=endsNow().filter(x=>x!==inf.end);
   inf.end=pool[Math.floor(Math.random()*pool.length)];inf.t=0;inf.hold=false;clearTimeout(inf.ht);compStop();
   inf.count++;$('icount').textContent='🎈 '+inf.count;
   if(inf.end==='pop'){for(let q=0;q<4;q++)burst(b);balloons=[];popSnd();chime(b.i);inf.wait=1.4;}
@@ -1418,6 +1446,23 @@ $('mInf').addEventListener('click',()=>{mode='inflate';document.body.className='
 $('pump').addEventListener('pointerdown',e=>{e.preventDefault();pump();clearTimeout(inf.ht);inf.ht=setTimeout(()=>{inf.hold=true;inf.pt=0},220);});
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>$('pump').addEventListener(ev,()=>{clearTimeout(inf.ht);inf.hold=false;compStop();}));
 $('toMenu').addEventListener('click',()=>location.reload());
+// Nastavení: otevře se podržením tlačítka (SETTINGS_HOLD_MS), aby se do něj dítě nedostalo omylem.
+// 0 = otevře se klepnutím.
+const SETTINGS_HOLD_MS=1500;
+let holdT=0;
+function openSettings(){$('menu').classList.add('hide');$('settings').classList.remove('hide');$('scary').checked=scary;}
+function stopHold(){clearTimeout(holdT);const f=$('gfill');f.style.transition='width .15s';f.style.width='0';}
+if(SETTINGS_HOLD_MS)$('gearHint').hidden=false;
+$('gear').addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(!SETTINGS_HOLD_MS){openSettings();return;}
+  const f=$('gfill');f.style.transition='width '+SETTINGS_HOLD_MS+'ms linear';f.style.width='100%';
+  holdT=setTimeout(()=>{stopHold();openSettings();},SETTINGS_HOLD_MS);
+});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('gear').addEventListener(ev,stopHold));
+$('gear').addEventListener('click',e=>{if(e.detail===0)openSettings();});
+$('scary').addEventListener('change',e=>{scary=e.target.checked;try{localStorage.setItem('balonky-scary',scary?'1':'0')}catch(err){}});
+$('setBack').addEventListener('click',()=>{$('settings').classList.add('hide');$('menu').classList.remove('hide');});
 $('home').addEventListener('click',()=>{
   if(mode==='pop'&&state==='play'){
     try{if(score>best)localStorage.setItem('balonky-best',score);if(round>bestR)localStorage.setItem('balonky-bestR',round);}catch(e){}
