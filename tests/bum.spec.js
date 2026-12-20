@@ -1,0 +1,940 @@
+// Testy hry: spuštění `node tests/bum.spec.js` (potřebuje Playwright a Chromium).
+// Hra je jeden soubor index.html, testy ji otevírají přes file:// a sahají do jejích globálních proměnných.
+const { chromium } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+
+let pass = 0, fail = 0;
+function check(name, cond) {
+  if (cond) { pass++; console.log('ok   ' + name); }
+  else { fail++; console.log('FAIL ' + name); }
+}
+
+async function launch() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 420, height: 760 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(URL);
+  await page.waitForTimeout(300);
+  return { browser, page, errors };
+}
+
+// Otevře režim Bum; pokud se zobrazí úvodní obrazovka, klepne na Hrát.
+async function openBum(page) {
+  await page.click('#mFree');
+  if (await page.isVisible('#go')) await page.click('#go');
+  await page.waitForTimeout(150);
+}
+
+// Balonek postavený ručně (nezávisle na makeBalloon), stojí na místě.
+const MK = `(o)=>({x:o.x,dx:o.x,y:o.y,r:30,rx:30,ry:30,i:o.i,sk:!!o.sk,jk:!!o.jk,bm:!!o.bm,zp:!!o.zp,ar:!!o.ar,fr:!!o.fr,ch:!!o.ch,sh:'round',vy:0,ph:0,sw:0})`;
+
+// Skutečné kliknutí myší na střed balonku v plátně.
+async function clickAt(page, x, y) {
+  const r = await page.evaluate(() => { const b = cv.getBoundingClientRect(); return { x: b.left, y: b.top }; });
+  await page.mouse.click(r.x + x, r.y + y);
+  await page.waitForTimeout(60);
+}
+
+async function praskaniRegrese() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mPop');
+  await page.click('#go');
+  await page.evaluate(() => { pauseT = 0; spawnT = 1e9; forced = 0; $('modal').classList.remove('show'); });
+  check('praskani: spusteno', await page.evaluate(() => mode === 'pop' && state === 'play'));
+
+  const setup = (list, sc) => page.evaluate(([list, sc, MK]) => {
+    const mk = eval(MK); balloons = list.map(mk); score = sc; target = 0; limit = 8;
+  }, [list, sc, MK]);
+
+  await setup([{ x: 210, y: 300, i: 0 }], 5);
+  await clickAt(page, 210, 300);
+  check('praskani: spravna barva +1', await page.evaluate(() => score === 6 && balloons.length === 0));
+
+  await setup([{ x: 210, y: 300, i: 1 }], 5);
+  await clickAt(page, 210, 300);
+  check('praskani: spatna barva -1', await page.evaluate(() => score === 4 && balloons.length === 0));
+
+  await setup([{ x: 210, y: 300, i: 7, sk: true }], 5);
+  await clickAt(page, 210, 300);
+  check('praskani: lebka pulí skore (5 -> 2)', await page.evaluate(() => score === 2));
+
+  await setup([{ x: 100, y: 200, i: 0 }, { x: 200, y: 200, i: 0 }, { x: 300, y: 200, i: 0 }, { x: 210, y: 400, i: 7, jk: true }], 5);
+  await clickAt(page, 210, 400);
+  check('praskani: ruzovy znici tri spravne barvy (+3)', await page.evaluate(() => score === 8 && balloons.length === 0));
+
+  await setup([{ x: 210, y: 300, i: 1 }], 0);
+  await clickAt(page, 210, 300);
+  check('praskani: pod nulu = konec hry', await page.evaluate(() => state === 'over'));
+
+  const sp = await page.evaluate(() => { balloons = []; spawn(); const b = balloons[0]; return { n: balloons.length, ok: b && b.r > 0 && b.y > H && b.rx > 0 && b.ry > 0 && b.vy > 0 && typeof b.i === 'number' }; });
+  check('praskani: spawn() vytvori jeden balonek pod spodnim okrajem', sp.n === 1 && sp.ok);
+
+  check('praskani: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+async function spolecneFunkce() {
+  const { browser, page, errors } = await launch();
+  check('spolecne: makeBalloon existuje', await page.evaluate(() => typeof makeBalloon === 'function'));
+  check('spolecne: hitBalloon existuje', await page.evaluate(() => typeof hitBalloon === 'function'));
+  const r = await page.evaluate(() => {
+    const a = makeBalloon({ i: 2, sh: 'round', x: 100, y: 100 });
+    const s = makeBalloon({ i: 0, sh: 'oval', x: 1, y: 1, scale: .5 });
+    return { roundRx: a.rx === a.r, rPositive: a.r > 0, smallFlag: s.small === true, normalSmall: !a.small, sx: a.x, sy: a.y };
+  });
+  check('spolecne: kulaty balonek ma rx===r', r.roundRx && r.rPositive);
+  check('spolecne: scale<1 oznaci small', r.smallFlag && r.normalSmall);
+  check('spolecne: makeBalloon bere x a y', r.sx === 100 && r.sy === 100);
+  const h = await page.evaluate(() => {
+    balloons = [makeBalloon({ i: 0, sh: 'round', x: 200, y: 300 }), makeBalloon({ i: 1, sh: 'round', x: 200, y: 300 })];
+    balloons.forEach(b => { b.dx = b.x; b.vy = 0; b.sw = 0; });
+    return { top: hitBalloon(200, 300), none: hitBalloon(-999, -999) };
+  });
+  check('spolecne: hitBalloon vraci nejvyssi balonek', h.top === 1);
+  check('spolecne: hitBalloon mimo = -1', h.none === -1);
+  check('spolecne: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Postaví balonky na místa (stojí), vypne běžné vytváření nových a vrátí je.
+const putBalloons = (page, list) => page.evaluate(([list, MK]) => {
+  const mk = eval(MK); balloons = list.map(mk); spawnT = 1e9;
+}, [list, MK]);
+
+async function bumMenuAPocitadlo() {
+  const { browser, page, errors } = await launch();
+  const has = await page.$('#mFree');
+  check('bum: tlacitko #mFree existuje', !!has);
+  if (!has) { await browser.close(); return; }
+  const info = await page.evaluate(() => {
+    const t = $('mFree').textContent;
+    const pos = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return { emoji: t.includes('💥'), name: t.includes('Bum'), order: pos($('mInf'), $('mFree')) && pos($('mFree'), $('gear')) };
+  });
+  check('bum: tlacitko ma 💥 a text Bum', info.emoji && info.name);
+  check('bum: tlacitko je mezi Foukanim a Nastavenim', info.order);
+
+  await page.evaluate(() => localStorage.setItem('balonky-bestFree', '12'));
+  await openBum(page);
+  await page.waitForTimeout(200);
+  const st = await page.evaluate(() => ({
+    mode, state, cls: document.body.className,
+    hud: getComputedStyle($('hud')).display, fc: getComputedStyle($('fcount')).display,
+    fcText: $('fcount').textContent, fbText: $('fbest').textContent,
+    home: getComputedStyle($('home')).display
+  }));
+  check('bum: po startu mode=free a state=play', st.mode === 'free' && st.state === 'play' && st.cls === 'free');
+  check('bum: pravidla Praskani (#hud) jsou skryta', st.hud === 'none');
+  check('bum: pocitadlo viditelne s textem 🎈 0', st.fc !== 'none' && st.fcText === '🎈 0');
+  check('bum: rekord se nacte z ulozene hodnoty', st.fbText === '🏆 12');
+  check('bum: tlacitko domu je videt', st.home !== 'none');
+
+  await putBalloons(page, [{ x: 100, y: 300, i: 0 }, { x: 210, y: 300, i: 1 }, { x: 320, y: 300, i: 2 }]);
+  await clickAt(page, 100, 300); await clickAt(page, 210, 300); await clickAt(page, 320, 300);
+  const c3 = await page.evaluate(() => ({ n: freeCount, t: $('fcount').textContent, left: balloons.length }));
+  check('bum: 3 prasknute balonky = pocitadlo 3', c3.n === 3 && c3.t === '🎈 3' && c3.left === 0);
+
+  await putBalloons(page, [{ x: 210, y: 300, i: 3 }]);
+  await page.evaluate(() => { freeCount = 49; lastCelebrate = 0; parts = []; });
+  await clickAt(page, 210, 300);
+  const m = await page.evaluate(() => ({ last: lastCelebrate, parts: parts.length }));
+  check('bum: oslava na 50. balonku (konfety)', m.last === 50 && m.parts >= 30);
+
+  // rekord se ulozi a pamatuje po navratu domu
+  await page.evaluate(() => { freeCount = 0; lastCelebrate = 0; freeBest = 0; });
+  for (let k = 0; k < 7; k++) {
+    await putBalloons(page, [{ x: 210, y: 300, i: k % 7 }]);
+    await clickAt(page, 210, 300);
+  }
+  await Promise.all([page.waitForEvent('load'), page.click('#home')]);
+  await page.waitForTimeout(200);
+  check('bum: rekord 7 ulozen po navratu domu', (await page.evaluate(() => localStorage.getItem('balonky-bestFree'))) === '7');
+  check('bum: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+async function bumBezUlozeni() {
+  const { browser, page, errors } = await launch();
+  if (!(await page.$('#mFree'))) { check('bum: bez ulozeni - tlacitko chybi', false); await browser.close(); return; }
+  await openBum(page);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('localStorage vypnut'); }; });
+  await putBalloons(page, [{ x: 210, y: 300, i: 0 }]);
+  await clickAt(page, 210, 300);
+  await Promise.all([page.waitForEvent('load'), page.click('#home')]);
+  await page.waitForTimeout(200);
+  check('bum: vypnute ukladani nehodi chybu (prasknuti ani navrat domu)', errors.length === 0);
+  await browser.close();
+}
+
+async function bumSpecialy() {
+  const { browser, page, errors } = await launch();
+  if (!(await page.$('#mFree'))) { check('specialy: tlacitko chybi', false); await browser.close(); return; }
+  await openBum(page);
+  await page.waitForTimeout(150);
+  await page.evaluate(() => { spawnT = 1e9; balloons = []; });
+  check('specialy: spawnSpecial existuje', await page.evaluate(() => typeof spawnSpecial === 'function' && typeof specialOnScreen === 'function'));
+  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch' };
+  for (const kind of Object.keys(flags)) {
+    const r = await page.evaluate(([kind, flag]) => {
+      balloons = []; spawnSpecial(kind);
+      return { n: balloons.length, f: !!balloons[0][flag], on: specialOnScreen() };
+    }, [kind, flags[kind]]);
+    check(`specialy: ${kind} = jeden balonek s priznakem ${flags[kind]}`, r.n === 1 && r.f && r.on);
+  }
+  check('specialy: na prazdnem poli neni zadny special', await page.evaluate(() => { balloons = []; return specialOnScreen() === false; }));
+
+  const interval = await page.evaluate(() => {
+    balloons = []; freeSince = 0; nextSpecial = 12; freeSpecials = 0;
+    const kinds = new Set();
+    for (let k = 0; k < 1000; k++) {
+      spawnFree();
+      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); });
+      balloons = [];
+    }
+    return { n: freeSpecials, kinds: kinds.size };
+  });
+  check('specialy: za 1000 balonku je 71 az 100 specialnich (interval 10 az 14)', interval.n >= 71 && interval.n <= 100);
+  check('specialy: objevi se vsech sedm druhu', interval.kinds === 7);
+
+  const never = await page.evaluate(() => {
+    balloons = []; freeSince = 0; nextSpecial = 10; let max = 0;
+    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch).length); }
+    return max;
+  });
+  check('specialy: nikdy dva specialni najednou', never <= 1);
+
+  // vykreslení všech čtyř bez chyby
+  await page.evaluate(() => {
+    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 40 + n * 55; b.y = 300; b.vy = 0; });
+  });
+  await page.waitForTimeout(300);
+  check('specialy: vykresleni vsech sedmi bez chyby', errors.length === 0);
+  await browser.close();
+}
+
+async function bumEfekty() {
+  const { browser, page, errors } = await launch();
+  if (!(await page.$('#mFree'))) { check('efekty: tlacitko chybi', false); await browser.close(); return; }
+  await openBum(page);
+  await page.waitForTimeout(150);
+  const scene = (list) => page.evaluate(([list, MK]) => {
+    const mk = eval(MK); spawnT = 1e9; freeCount = 0; lastCelebrate = 0; chainQ = []; flashes = []; rings = []; shake = 0; poison = []; arrows = []; fires = []; waves = []; chestnuts = []; parts = [];
+    balloons = list.map(o => Object.assign(mk(o), o.small ? { small: true } : {})); return { W, H };
+  }, [list, MK]);
+  const idx = (pred) => page.evaluate((p) => balloons.findIndex(eval(p)), pred);
+
+  check('efekty: funkce existuji', await page.evaluate(() => ['bombBlast', 'bombRadius', 'chainPink', 'boltStrike', 'arrowBurst', 'arrowStep', 'fireStart', 'fireStep', 'burnStep', 'waveStep', 'waveFront', 'waveDraw', 'chestnutStart', 'chestnutStep', 'skullCloud', 'poisonStep', 'zapSnd', 'popPlain'].every(n => typeof window[n] === 'function')));
+
+  // --- bomba
+  let d = await scene([]);
+  const R = await page.evaluate(() => bombRadius()), cxm = Math.round(d.W / 2), cym = Math.round(d.H / 2);
+  check('bomba: dosah je aspon 35 % kratsi strany obrazovky (zasahne vic balonku)', R >= .35 * Math.min(d.W, d.H));
+  // rázová vlna se šíří od bomby ven; balonky zanikají, když k nim vlna dorazí (blízké dřív než vzdálené)
+  await scene([{ x: cxm, y: cym, i: 0, bm: true }, { x: Math.round(cxm + .5 * R), y: cym, i: 1 }, { x: Math.round(cxm + .9 * R), y: cym, i: 2 }, { x: Math.round(cxm - 1.5 * R), y: cym, i: 3 }]);
+  const wave = await page.evaluate(() => {
+    popFree(0);
+    const snap = { waves: waves.length, R: waves[0] && waves[0].R, left: balloons.length };
+    return new Promise(res => {
+      const near = balloons.find(b => b.i === 1), far = balloons.find(b => b.i === 2);
+      let tn = null, tf = null; const t0 = performance.now();
+      const tick = () => {
+        const t = performance.now() - t0;
+        if (tn === null && !balloons.includes(near)) tn = t;
+        if (tf === null && !balloons.includes(far)) tf = t;
+        if ((tn !== null && tf !== null) || t > 3000) res({ snap, tn, tf }); else requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  });
+  check('bomba: vznikne jedna razova vlna s dosahem bombRadius()', wave.snap.waves === 1 && wave.snap.R === R);
+  check('bomba: hned po vybuchu balonky jeste stoji (vlna se teprve sisi)', wave.snap.left === 3);
+  check('bomba: vlna dorazi nejdriv k blizkemu balonku, pozdeji ke vzdalenejsimu', wave.tn !== null && wave.tf !== null && wave.tn < wave.tf);
+  check('bomba: vlna dobehne do 1,5 s', wave.tf !== null && wave.tf <= 1500);
+  await page.waitForFunction(() => waves.length === 0, null, { timeout: 5000 });
+  let r = await page.evaluate(() => ({ left: balloons.map(b => b.i), n: freeCount }));
+  check('bomba: mimo dosah vlny balonek zustal', r.left.length === 1 && r.left[0] === 3);
+  check('bomba: pocita bombu a dva zasazene (3)', r.n === 3);
+
+  // vlna se kreslí jako prstenec na čele vlny a nepřesahuje dosah
+  const wd = await page.evaluate(() => {
+    balloons = []; waves = [{ x: 200, y: 300, R: 100, age: .25, L: .5, eligible: [] }];
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+    const f = waveFront(waves[0]);
+    waveDraw();
+    const a = (x, y) => cx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data[3];
+    const out = { f, ring: a(200 + f, 300) > 0, beyond: a(200 + 130, 300) === 0, ahead: f > 50 && f < 100 };
+    waves = []; cx.clearRect(0, 0, W, H);
+    return out;
+  });
+  check('bomba: prstenec vlny je nakresleny na cele vlny', wd.ring && wd.ahead);
+  check('bomba: za dosahem vlny nic nepresahuje', wd.beyond);
+
+  // bomba částečně mimo obrazovku nezničí balonek úplně mimo plochu
+  await scene([{ x: 210, y: -15, i: 0, bm: true }, { x: 210, y: 20, i: 1 }, { x: 210, y: -75, i: 2 }]);
+  await page.evaluate(() => popFree(0));
+  await page.waitForFunction(() => waves.length === 0, null, { timeout: 5000 });
+  r = await page.evaluate(() => ({ n: freeCount, left: balloons.map(b => b.i) }));
+  check('bomba u okraje: viditelny soused zničen, balonek mimo plochu zustal a nepocita se', r.n === 2 && r.left.length === 1 && r.left[0] === 2);
+
+  // --- ruzovy
+  d = await scene([{ x: 210, y: 300, i: 0, jk: true }, { x: 80, y: 200, i: 1 }, { x: 340, y: 200, i: 2 }, { x: 80, y: 420, i: 3 }, { x: 340, y: 420, i: 4 }, { x: 210, y: -60, i: 5 }]);
+  await page.evaluate(() => { window.__cg = 0; const o = congrats; window.congrats = function () { window.__cg++; return o.apply(this, arguments); }; });
+  await page.evaluate(() => popFree(0));
+  await page.waitForFunction(() => chainQ.length === 0, null, { timeout: 8000 });
+  r = await page.evaluate(() => ({ left: balloons.map(b => b.i), n: freeCount, cg: window.__cg }));
+  check('ruzovy: zustal jen balonek mimo plochu', r.left.length === 1 && r.left[0] === 5);
+  check('ruzovy: pocita ruzovy a 4 viditelne (5)', r.n === 5);
+  check('ruzovy: fanfara zahrana jednou', r.cg === 1);
+
+  // --- blesk: svisle i vodorovne
+  await scene([{ x: 210, y: 300, i: 0, zp: true }, { x: 80, y: 300, i: 1 }, { x: 340, y: 300, i: 2 }, { x: 210, y: 500, i: 3 }, { x: 210, y: 120, i: 4 }, { x: 100, y: 450, i: 5 }]);
+  await page.evaluate(() => popFree(0));
+  r = await page.evaluate(() => ({ left: balloons.map(b => b.i), n: freeCount, fl: flashes.length, v: !!(flashes[0] && flashes[0].pts2) }));
+  check('blesk: zniceni jsou ve vodorovnem i svislem pruhu, mimo kriz zustal', r.left.length === 1 && r.left[0] === 5);
+  check('blesk: pocita blesk a 4 zasazene (5)', r.n === 5);
+  check('blesk: zablesk je vodorovny i svisly', r.fl >= 1 && r.v);
+
+  // --- šipky: osm směrů, propíchnou vše v cestě
+  await scene([{ x: 210, y: 350, i: 0, ar: true },
+    { x: 270, y: 350, i: 1 }, { x: 370, y: 350, i: 2 }, { x: 90, y: 350, i: 3 }, { x: 210, y: 200, i: 4 }, { x: 210, y: 500, i: 5 },
+    { x: 300, y: 260, i: 6 }, { x: 120, y: 440, i: 7 }, { x: 330, y: 170, i: 0 }, { x: 210, y: -60, i: 1 }]);
+  await page.evaluate(() => popFree(0));
+  r = await page.evaluate(() => ({ arrows: arrows.length, n: freeCount }));
+  check('sipky: osm sipek vystreli', r.arrows === 8);
+  await page.waitForTimeout(1400);
+  r = await page.evaluate(() => ({ left: balloons.map(b => Math.round(b.x) + ',' + Math.round(b.y)).sort(), n: freeCount, arrows: arrows.length }));
+  check('sipky: propichnou vsech 7 balonku na paprscich (i dva v rade), mimo drahu a mimo plochu zustanou', JSON.stringify(r.left) === JSON.stringify(['210,-60', '330,170']));
+  check('sipky: pocita sipkovy balonek a 7 zasazenych (8)', r.n === 8);
+  check('sipky: po opusteni obrazovky sipky zmizi', r.arrows === 0);
+
+  // --- oheň: plamínek stoupá jen nahoru a zapaluje
+  await scene([{ x: 210, y: 500, i: 0, fr: true }]);
+  await page.evaluate(() => popFree(0));
+  r = await page.evaluate(() => ({ n: fires.length, c: freeCount, near: fires[0] && Math.hypot(fires[0].x - 210, fires[0].y - 500) < 30, vx: fires[0] && fires[0].vx, vy: fires[0] && fires[0].vy, L: fires[0] && fires[0].L }));
+  check('ohen: po prasknuti vznikne jeden plaminek na miste balonku', r.n === 1 && r.near && r.c === 1);
+  const dirs = await page.evaluate(() => {
+    const out = [];
+    for (let k = 0; k < 40; k++) { fires = []; balloons = []; spawnSpecial('fire'); popFree(balloons.findIndex(b => b.fr)); out.push([fires[0].vx, fires[0].vy]); }
+    fires = [];
+    return out;
+  });
+  const deg = ([vx, vy]) => Math.abs(Math.atan2(vx, -vy)) * 180 / Math.PI;
+  check('ohen: plaminek vzdy leti nahoru (40 vystrelu) a rychle (aspon 340 px/s celkove)', dirs.every(d => d[1] < 0 && Math.hypot(d[0], d[1]) >= 340));
+  check('ohen: odchylka od svislice je nejvyse 81 stupnu', dirs.every(d => deg(d) <= 81));
+  check('ohen: letí vyrazne do stran (prumerna vodorovna rychlost aspon 130 px/s)', dirs.reduce((a, d) => a + Math.abs(d[0]), 0) / dirs.length >= 130);
+  check('ohen: leti i sikmo do stran (doleva i doprava)', Math.min(...dirs.map(d => d[0])) < -100 && Math.max(...dirs.map(d => d[0])) > 100);
+  check('ohen: plaminek ma omezeny zivot (2 az 5 s)', r.L >= 2 && r.L <= 5);
+  await scene([{ x: 210, y: 500, i: 0, fr: true }]);
+  await page.evaluate(() => popFree(0));
+  const moved = await page.evaluate(() => new Promise(res => {
+    const f = fires[0]; const y0 = f.y, x0 = f.x;
+    setTimeout(() => res({ dy: y0 - f.y, dist: Math.hypot(f.x - x0, f.y - y0) }), 300);
+  }));
+  check('ohen: za 0,3 s preleti aspon 70 px a stoupa', moved.dist >= 70 && moved.dy > 0);
+  const dirChange = await page.evaluate(() => {
+    fires = [{ x: 200, y: 400, vx: 0, vy: -560, r: 22, age: 0, L: 5, tt: 0 }];
+    fireStep(.016);
+    const f = fires[0], sp = Math.hypot(f.vx, f.vy);
+    let always = true;
+    fires = [{ x: 200, y: 600, vx: 100, vy: -500, r: 22, age: 0, L: 5, tt: .1 }];
+    for (let k = 0; k < 150; k++) { fireStep(.016); if (!fires.length) break; if (fires[0].vy >= 0) always = false; }
+    return { timer: f.tt > 0, sp, up: f.vy < 0 && Math.abs(Math.atan2(f.vx, -f.vy)) * 180 / Math.PI <= 81, always };
+  });
+  check('ohen: po uplynuti casovace zmeni smer, zustane nahoru a rychly', dirChange.timer && dirChange.up && dirChange.sp >= 340);
+  check('ohen: behem 150 kroku nikdy neleti dolu', dirChange.always);
+  const sideBounce = await page.evaluate(() => { balloons = []; fires = [{ x: 5, y: 300, vx: -250, vy: -400, r: 22, age: 0, L: 5, tt: 99 }]; fireStep(.016); return fires[0].vx > 0 && fires[0].vy < 0; });
+  check('ohen: odrazi se od bocni steny a stoupa dal', sideBounce);
+
+  // plamen zapálí dost balonků: průměr z 400 pokusů při 10 náhodně rozmístěných balonkách (dřívější nastavení dávalo asi 2,4)
+  const coverage = await page.evaluate(() => {
+    spawnT = 1e9; let sum = 0; const T = 400;
+    for (let t = 0; t < T; t++) {
+      balloons = []; parts = []; fires = [];
+      for (let k = 0; k < 10; k++) { const o = makeBalloon({ i: 0, sh: 'round', x: 35 + Math.random() * (W - 70), y: 60 + Math.random() * (H - 120) }); o.r = o.rx = o.ry = 30; o.vy = 0; o.sw = 0; o.dx = o.x; balloons.push(o); }
+      fireStart({ dx: 60 + Math.random() * (W - 120), y: H * (.5 + Math.random() * .45) });
+      let n = 0; while (fires.length && n < 900) { fireStep(.016); n++; }
+      sum += balloons.filter(b => b.burn !== undefined).length;
+    }
+    balloons = []; parts = []; fires = [];
+    return sum / T;
+  });
+  check(`ohen: plamen zapali v prumeru aspon 2,9 z 10 balonku (naměřeno ${coverage.toFixed(2)})`, coverage >= 2.9);
+
+  // dotčený balonek se zapálí (chvíli hoří), pak praskne a započítá se; vzdálený přežije bez ohně
+  await scene([{ x: 230, y: 300, i: 1 }, { x: 330, y: 560, i: 2 }]);
+  await page.evaluate(() => { fires = [{ x: 200, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5 }]; });
+  await page.waitForTimeout(80);
+  r = await page.evaluate(() => ({ n: balloons.length, burning: balloons.filter(b => b.burn > 0).map(b => b.i), c: freeCount }));
+  check('ohen: dotceny balonek se zapali (hori, jeste nepraskl, zatim nepocita)', r.n === 2 && r.burning.length === 1 && r.burning[0] === 1 && r.c === 0);
+  await page.waitForTimeout(600);
+  r = await page.evaluate(() => ({ left: balloons.map(b => b.i), c: freeCount }));
+  check('ohen: po dohoreni balonek praskne a pocita se, vzdaleny zustal', r.left.length === 1 && r.left[0] === 2 && r.c === 1);
+
+  // dva plamínky na jednom balonku = zapáleno a započteno jednou
+  await scene([{ x: 200, y: 300, i: 1 }]);
+  await page.evaluate(() => { fires = [{ x: 190, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5 }, { x: 215, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5 }]; });
+  await page.waitForTimeout(700);
+  check('ohen: dva plaminky na jednom balonku = zapocteno jednou', await page.evaluate(() => freeCount === 1 && balloons.length === 0));
+
+  // hořící balonek, který hráč klepne, se nezapočítá dvakrát
+  await scene([{ x: 200, y: 300, i: 1 }]);
+  await page.evaluate(() => { fires = [{ x: 200, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5 }]; });
+  await page.waitForTimeout(80);
+  await page.evaluate(() => popFree(0));
+  await page.waitForTimeout(600);
+  check('ohen: horici balonek klepnuty hracem se nezapocte dvakrat', await page.evaluate(() => freeCount === 1 && balloons.length === 0));
+
+  // plamínek mizí nahoře za okrajem a po skončení života; strop 3 plamínků
+  const phys = await page.evaluate(() => {
+    balloons = []; spawnT = 1e9;
+    fires = [{ x: 200, y: 10, vx: 0, vy: -560, r: 22, age: 0, L: 5 }];
+    fireStep(.1);
+    const topGone = fires.length === 0;
+    fires = [{ x: 200, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: .01 }];
+    fireStep(.05);
+    const lifeGone = fires.length === 0;
+    fires = []; let max = 0;
+    for (let k = 0; k < 6; k++) { balloons = []; spawnSpecial('fire'); popFree(balloons.findIndex(b => b.fr)); max = Math.max(max, fires.length); }
+    return { topGone, lifeGone, max };
+  });
+  check('ohen: plaminek zmizi nahore za okrajem obrazovky', phys.topGone);
+  check('ohen: po skonceni zivota zmizi', phys.lifeGone);
+  check('ohen: najednou nejvyse 3 plaminky', phys.max === 3);
+
+  // --- kaštan: balistická křivka, odrazy od stěn, ničí vše, čeho se dotkne
+  await scene([{ x: 210, y: 500, i: 0, ch: true }]);
+  r = await page.evaluate(() => (popFree(0), { n: chestnuts.length, c: freeCount, vy: chestnuts[0] && chestnuts[0].vy, sp: chestnuts[0] && Math.hypot(chestnuts[0].vx, chestnuts[0].vy), near: chestnuts[0] && Math.hypot(chestnuts[0].x - 210, chestnuts[0].y - 500) < 40 }));
+  check('kastan: po prasknuti vznikne jeden kastan na miste balonku', r.n === 1 && r.c === 1 && r.near);
+  check('kastan: je vystrelen nahoru (vy < 0) rychlosti 600 az 800 px/s', r.vy < 0 && r.sp >= 600 && r.sp <= 800);
+  const ball = await page.evaluate(() => {
+    balloons = []; const ys = []; let signChange = false, prevVy = null;
+    chestnuts = [{ x: 200, y: 400, vx: 0, vy: -500, r: 20, age: 0, L: 9, rot: 0 }];
+    const c = chestnuts[0]; const y0 = c.y;
+    chestnutStep(.016);
+    const dvy = c.vy - (-500), dx = c.x - 200;
+    let minY = c.y, risen = false, fell = false;
+    for (let k = 0; k < 120; k++) { chestnutStep(.016); if (c.y < y0 - 20) risen = true; if (risen && c.vy > 0) fell = true; minY = Math.min(minY, c.y); }
+    return { dvy, dx, apex: minY < y0 - 90, risen, fell };
+  });
+  check('kastan: gravitace zrychluje dolu (asi 1200 px/s2)', ball.dvy > 15 && ball.dvy < 24);
+  check('kastan: letí po parabole (stoupne, vrchol a pak padá)', ball.apex && ball.risen && ball.fell);
+  const walls = await page.evaluate(() => {
+    balloons = []; const out = {};
+    chestnuts = [{ x: 5, y: 300, vx: -400, vy: 0, r: 20, age: 0, L: 9, rot: 0 }]; chestnutStep(.016); out.left = chestnuts[0].vx > 0;
+    chestnuts = [{ x: W - 5, y: 300, vx: 400, vy: 0, r: 20, age: 0, L: 9, rot: 0 }]; chestnutStep(.016); out.right = chestnuts[0].vx < 0;
+    chestnuts = [{ x: 200, y: H - 5, vx: 0, vy: 600, r: 20, age: 0, L: 9, rot: 0 }]; chestnutStep(.016); out.floor = chestnuts[0].vy < 0 && Math.abs(chestnuts[0].vy) < 600;
+    chestnuts = [{ x: 200, y: 5, vx: 0, vy: -600, r: 20, age: 0, L: 9, rot: 0 }]; chestnutStep(.016); out.ceil = chestnuts[0].vy > 0;
+    // dlouhá simulace: nikdy neopustí obrazovku
+    chestnuts = [{ x: 200, y: 400, vx: 500, vy: -700, r: 20, age: 0, L: 99, rot: 0 }]; let inside = true;
+    for (let k = 0; k < 800; k++) { chestnutStep(.016); const c = chestnuts[0]; if (!c) break; if (c.x < 19 || c.x > W - 19 || c.y < 19 || c.y > H - 19) inside = false; }
+    out.inside = inside;
+    return out;
+  });
+  check('kastan: odrazi se od leve a prave steny', walls.left && walls.right);
+  check('kastan: odrazi se od podlahy (slabeji) a od stropu', walls.floor && walls.ceil);
+  check('kastan: za 800 kroku nikdy neopusti obrazovku', walls.inside);
+
+  await scene([{ x: 230, y: 300, i: 1 }, { x: 330, y: 560, i: 2 }]);
+  await page.evaluate(() => { chestnuts = [{ x: 200, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5, rot: 0 }]; });
+  await page.waitForTimeout(150);
+  r = await page.evaluate(() => ({ left: balloons.map(b => b.i), n: freeCount }));
+  check('kastan: dotceny balonek praskne a pocita se, vzdaleny zustal', r.left.length === 1 && r.left[0] === 2 && r.n === 1);
+  await scene([{ x: 200, y: 300, i: 1 }]);
+  await page.evaluate(() => { chestnuts = [{ x: 190, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5, rot: 0 }, { x: 215, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: 5, rot: 0 }]; });
+  await page.waitForTimeout(150);
+  check('kastan: dva kastany na jednom balonku = zapocteno jednou', await page.evaluate(() => freeCount === 1 && balloons.length === 0));
+  const life = await page.evaluate(() => {
+    balloons = []; chestnuts = [{ x: 200, y: 300, vx: 0, vy: 0, r: 22, age: 0, L: .01, rot: 0 }]; chestnutStep(.05); const gone = chestnuts.length === 0;
+    chestnuts = []; let max = 0;
+    for (let k = 0; k < 6; k++) { balloons = []; spawnSpecial('chestnut'); popFree(balloons.findIndex(b => b.ch)); max = Math.max(max, chestnuts.length); }
+    chestnuts = [];
+    return { gone, max };
+  });
+  check('kastan: po skonceni zivota zmizi', life.gone);
+  check('kastan: najednou nejvyse 3 kastany', life.max === 3);
+
+  // --- lebka: jedovaté obláčky
+  await scene([{ x: 210, y: 300, i: 7, sk: true }]);
+  await page.evaluate(() => popFree(0));
+  r = await page.evaluate(() => ({ clouds: poison.length, n2: freeCount, sh: shake, balloons: balloons.length, okR: poison.every(c => c.r > 0 && c.L > 3), small: poison.every(c => c.r <= .05 * Math.min(W, H) + 5) }));
+  check('lebka: vypusti 5 jedovatych oblacku', r.clouds === 5 && r.okR);
+  check('lebka: mracky jsou mensi (polomer nejvyse 5 % kratsi strany + 5 px)', r.small);
+  check('lebka: pocita jen lebku (1) a nepridava balonky', r.n2 === 1 && r.balloons === 0);
+  check('lebka: zatreseni nastaveno', r.sh > 0);
+
+  // obláček zničí balonek, který se ho dotkne, vzdálený přežije; zničené se počítají
+  await scene([{ x: 200, y: 300, i: 0 }, { x: 330, y: 500, i: 1 }]);
+  await page.evaluate(() => { poison = [{ x: 140, y: 300, vx: 0, vy: 0, r: 40, age: 1, L: 4, ph: 0 }]; });
+  await page.waitForTimeout(250);
+  r = await page.evaluate(() => ({ left: balloons.map(b => b.i), n: freeCount }));
+  check('lebka: obláček zničí dotčený balonek a ten se počítá', r.left.length === 1 && r.left[0] === 1 && r.n === 1);
+
+  // obláček časem zmizí
+  await page.evaluate(() => { poison = [{ x: 50, y: 50, vx: 0, vy: 0, r: 30, age: 0, L: .3, ph: 0 }]; });
+  await page.waitForTimeout(600);
+  check('lebka: obláček po skončení života zmizí', await page.evaluate(() => poison.length === 0));
+
+  // strop počtu obláčků a žádný dvojitý zápočet při více obláčcích na jednom balonku
+  const cap = await page.evaluate(() => {
+    poison = []; balloons = []; let max = 0;
+    for (let k = 0; k < 5; k++) { spawnSpecial('skull'); popFree(balloons.findIndex(b => b.sk)); max = Math.max(max, poison.length); }
+    return max;
+  });
+  check('lebka: opakovane vypousteni nepresahne 12 oblacku', cap === 12);
+  await scene([{ x: 200, y: 300, i: 0 }]);
+  await page.evaluate(() => { poison = [{ x: 190, y: 300, vx: 0, vy: 0, r: 40, age: 1, L: 4, ph: 0 }, { x: 215, y: 300, vx: 0, vy: 0, r: 40, age: 1, L: 4, ph: 0 }]; });
+  await page.waitForTimeout(250);
+  check('lebka: dva obláčky na jednom balonku = zapocten jednou', await page.evaluate(() => freeCount === 1 && balloons.length === 0));
+
+  // --- rychla dvojita akce bez dvojiho zapoctu
+  await scene([{ x: 210, y: 300, i: 0, jk: true }, { x: 250, y: 420, i: 1 }, { x: 330, y: 200, i: 2 }, { x: 210, y: 420, i: 3, bm: true }]);
+  await page.evaluate(() => { popFree(balloons.findIndex(b => b.jk)); popFree(balloons.findIndex(b => b.bm)); });
+  await page.waitForFunction(() => chainQ.length === 0 && waves.length === 0, null, { timeout: 8000 });
+  r = await page.evaluate(() => ({ n: freeCount, left: balloons.length }));
+  check('efekty: ruzovy a bomba po sobe = kazdy balonek prave jednou (4)', r.n === 4 && r.left === 0);
+
+  check('efekty: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Regrese: fxDraw musí kreslit všechny druhy efektů (sníh, kapky, kruhy, obláčky, třpytky, pusinky, srdíčka).
+async function fxKresleni() {
+  const { browser, page, errors } = await launch();
+  const r = await page.evaluate(() => {
+    const px = (x, y) => cx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data[3] > 0;
+    const out = {};
+    const clear = () => { cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); flakes = []; drops = []; rings = []; puffs = []; lvSparks = []; lvKisses = []; lvHearts = []; };
+    clear(); flakes.push({ x: 100, y: 100, vx: 0, vy: 0, r: 5, ph: 0, age: .5, L: 6, burst: false }); fxDraw(); out.flake = px(100, 100);
+    clear(); drops.push({ x: 200, y: 100, vx: 0, vy: 10, r: 6, age: .5, L: 3 }); fxDraw(); out.drop = px(200, 100);
+    clear(); rings.push({ x: 200, y: 300, rx: 50, ry: 50, age: 0, L: .8, col: '#f00' }); fxDraw(); out.ring = px(250, 300);
+    clear(); puffs.push({ x: 100, y: 200, vx: 0, vy: 0, r: 15, gr: 0, age: .5, L: 2, c: '#f00' }); fxDraw(); out.puff = px(100, 200);
+    clear(); lvHearts.push({ x: 300, y: 200, vx: 0, vy: 0, r: 20, age: 1, L: 3, ph: 0, c: '#f00' }); fxDraw(); out.heart = px(300, 200);
+    clear(); lvKisses.push({ x: 300, y: 400, vx: 0, vy: 0, rot: 0, vr: 0, s: 20, age: .5, L: 1.6 }); fxDraw(); out.kiss = px(300, 400);
+    clear(); lvSparks.push({ x: 100, y: 400, vx: 0, vy: 0, r: 10, age: .5, L: 2, ph: 0 }); fxDraw(); out.spark = px(100, 400);
+    clear();
+    return out;
+  });
+  check('fx: vlocka se nakresli', r.flake);
+  check('fx: kapka vody se nakresli', r.drop);
+  check('fx: kruh na hladine se nakresli', r.ring);
+  check('fx: obláček se nakresli', r.puff);
+  check('fx: srdicko se nakresli', r.heart);
+  check('fx: rtenkovy otisk se nakresli', r.kiss);
+  check('fx: trpytka se nakresli', r.spark);
+  check('fx: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+async function ostatniRezimy() {
+  // Foukání: všech 9 běžných konců po sobě bez chyby; Nastavení se otevře podržením.
+  const { browser, page, errors } = await launch();
+  await page.click('#mInf');
+  await page.waitForTimeout(300);
+  await page.click('#go');
+  await page.waitForTimeout(300);
+  const n = await page.evaluate(() => endsNow().length);
+  check('foukani: bezi 9 beznych konců', n === 9);
+  let okAll = true;
+  for (let idx = 0; idx < n; idx++) {
+    await page.evaluate(() => { inf.size = .95; inf.end = undefined; });
+    await page.waitForTimeout(120);
+    const e = await page.evaluate(([v, n]) => {
+      const r = Math.random; let first = true;
+      Math.random = () => { if (first) { first = false; Math.random = r; return v; } return r(); };
+      finish(); Math.random = r; return inf.end;
+    }, [(idx + .5) / n, n]);
+    try { await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 15000 }); } catch (err) { okAll = false; }
+    if (!e) okAll = false;
+  }
+  check('foukani: vsech 9 konců probehlo do konce', okAll);
+  check('foukani: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+
+  const g = await launch();
+  const box = await (await g.page.$('#gear')).boundingBox();
+  await g.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await g.page.mouse.down(); await g.page.waitForTimeout(400); await g.page.mouse.up();
+  check('nastaveni: kratke klepnuti neotevre', await g.page.evaluate(() => $('settings').classList.contains('hide')));
+  await g.page.mouse.down(); await g.page.waitForTimeout(1800); await g.page.mouse.up();
+  check('nastaveni: podrzeni otevre', await g.page.evaluate(() => !$('settings').classList.contains('hide')));
+  check('nastaveni: bez chyb v konzoli', g.errors.length === 0);
+  await g.browser.close();
+}
+
+async function verzeAUzkyTelefon() {
+  const { browser, page, errors } = await launch();
+  check('verze: VERSION je 1.4.0', await page.evaluate(() => VERSION) === '1.4.0');
+  check('verze: v menu je napsano verze 1.4.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.4.0');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.waitForTimeout(300);
+  const fit = await page.evaluate(() => {
+    const vis = id => { const r = $(id).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; };
+    return { pop: vis('mPop'), inf: vis('mInf'), free: vis('mFree'), gear: vis('gear') };
+  });
+  check('uzky telefon 360x640: vsechna tlacitka menu se vejdou', fit.pop && fit.inf && fit.free && fit.gear);
+  await openBum(page); await page.waitForTimeout(200);
+  const hud = await page.evaluate(() => { const c = $('fcount').getBoundingClientRect(), h = $('home').getBoundingClientRect(); return c.left > h.right && c.right <= innerWidth; });
+  check('uzky telefon: pocitadlo a domu se nepřekryvaji', hud);
+  check('uzky telefon: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Regrese z revize: rekord se ukládá průběžně, nejen tlačítkem domů (dítě telefon zavře nebo ho systém ukončí).
+async function bumRekordPrubezne() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  await page.waitForTimeout(150);
+  for (let k = 0; k < 3; k++) {
+    await putBalloons(page, [{ x: 210, y: 300, i: k }]);
+    await clickAt(page, 210, 300);
+  }
+  await page.reload();
+  await page.waitForTimeout(250);
+  check('bum: rekord je ulozen i bez navratu domu (po zavreni hry)', (await page.evaluate(() => localStorage.getItem('balonky-bestFree'))) === '3');
+  // nižší výsledek nepřepíše vyšší rekord
+  await openBum(page);
+  await page.waitForTimeout(150);
+  await putBalloons(page, [{ x: 210, y: 300, i: 0 }]);
+  await clickAt(page, 210, 300);
+  await page.reload();
+  await page.waitForTimeout(250);
+  check('bum: nizsi vysledek neprepise vyssi rekord', (await page.evaluate(() => localStorage.getItem('balonky-bestFree'))) === '3');
+  check('bum: bez chyb v konzoli (rekord)', errors.length === 0);
+  await browser.close();
+}
+
+// Jedovaté obláčky z lebky vypadají jako nadýchané mráčky (širší než vysoké, zvlněný horní okraj), ne jako kulaté kuličky.
+async function bumMracnaLebky() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  await page.waitForTimeout(150);
+  const r = await page.evaluate(() => {
+    spawnT = 1e9; balloons = [];
+    poison = [{ x: 200, y: 300, vx: 0, vy: 0, r: 35, age: 1, L: 4, ph: 0 }];
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+    poisonDraw();
+    const img = cx.getImageData(0, 0, Math.round(W * dpr), Math.round(H * dpr)), w = img.width;
+    let minX = 1e9, maxX = -1, minY = 1e9, maxY = -1;
+    for (let y = 0; y < img.height; y += 1) for (let x = 0; x < w; x += 1) if (img.data[(y * w + x) * 4 + 3] > 60) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    // horní okraj: nejvyšší neprůhledný bod v každém sloupci
+    const tops = [];
+    for (let x = minX; x <= maxX; x += 4) { let t = -1; for (let y = minY; y <= maxY; y++) if (img.data[(y * w + x) * 4 + 3] > 60) { t = y; break; } if (t >= 0) tops.push(t); }
+    const cxp = Math.round(200 * dpr), cyp = Math.round(300 * dpr), c = img.data.slice((cyp * w + cxp) * 4, (cyp * w + cxp) * 4 + 4);
+    return { wd: (maxX - minX) / dpr, ht: (maxY - minY) / dpr, bump: (Math.max(...tops) - Math.min(...tops)) / dpr, green: c[1] > c[0] && c[1] > c[2] && c[3] > 100 };
+  });
+  check('mracek: je sirsi nez vysoky (pomer aspon 1,3)', r.wd / r.ht >= 1.3);
+  check('mracek: horni okraj je zvlneny (lalocky aspon 8 px)', r.bump >= 8);
+  check('mracek: uprostred je zeleny', r.green);
+  check('mracek: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Úvodní obrazovka Bumu (jako u Praskání): nadpis, vysvětlení, přehled sedmi speciálních balonků s obrázky a tlačítko Hrát.
+async function bumUvod() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mFree');
+  await page.waitForTimeout(250);
+  const u = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#legend .lg')];
+    const info = rows.map(r => {
+      const c = r.querySelector('canvas'); let n = 0, sr = 0, sg = 0, sb = 0;
+      if (c) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { n++; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; } }
+      return { text: r.textContent.trim(), n, col: n ? [sr / n, sg / n, sb / n] : null };
+    });
+    return {
+      overlay: !$('overlay').classList.contains('hide'), state, mode, title: $('ot').textContent, intro: $('om').textContent, go: $('go').textContent.trim(),
+      rows: info, counter: getComputedStyle($('fcount')).display
+    };
+  });
+  check('uvod bum: zobrazi se uvodni obrazovka a hra jeste nebezi', u.overlay && u.mode === 'free' && u.state !== 'play');
+  check('uvod bum: nadpis obsahuje Bum', u.title.includes('Bum'));
+  check('uvod bum: vysvetleni je napsano (aspon 40 znaku)', u.intro.length >= 40);
+  check('uvod bum: tlacitko Hrat', u.go === 'Hrát');
+  check('uvod bum: v uvodu neni veta Specialni balonky', !/Speciální balonky/.test(u.intro) && u.intro.includes('Praskej všechno'));
+  check('uvod bum: prehled ma 7 specialnich balonku s popisem', u.rows.length === 7 && u.rows.every(r => r.text.length >= 15));
+  check('uvod bum: kazdy radek ma nakreslenou ikonu balonku', u.rows.every(r => r.n > 300));
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let minD = 1e9; for (let i = 0; i < u.rows.length; i++) for (let j = i + 1; j < u.rows.length; j++) minD = Math.min(minD, dist(u.rows[i].col, u.rows[j].col));
+  check(`uvod bum: ikony jsou navzajem ruzne (nejmensi rozdil barev ${Math.round(minD)} > 25)`, minD > 25);
+  // ikony stojí vlevo vedle svého textu (ne slepené v rohu stránky)
+  const lay = await page.evaluate(() => [...document.querySelectorAll('#legend .lg')].map(r => {
+    const c = r.querySelector('canvas').getBoundingClientRect(), t = r.querySelector('span').getBoundingClientRect(), card = $('card').getBoundingClientRect();
+    return { left: c.right <= t.left + 1 && c.left >= card.left, sameRow: Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 40, size: c.width >= 30 && c.height >= 38 };
+  }));
+  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 7 && lay.every(l => l.left));
+  check('uvod bum: ikona je ve stejne vysce jako jeji text', lay.every(l => l.sameRow));
+  check('uvod bum: ikona ma velikost aspon 30 x 38', lay.every(l => l.size));
+  // na úzkém telefonu je tlačítko Hrát vidět hned (bez rolování) a stojí nad přehledem
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.waitForTimeout(250);
+  const vis = await page.evaluate(() => { const g = $('go').getBoundingClientRect(), l = $('legend').getBoundingClientRect(); return { inView: g.top >= 0 && g.bottom <= innerHeight, aboveLegend: g.bottom <= l.top + 1 }; });
+  check('uvod bum: tlacitko Hrat je na telefonu 360x640 videt bez rolovani', vis.inView);
+  check('uvod bum: tlacitko Hrat je nad prehledem balonku', vis.aboveLegend);
+  check('uvod bum: cela karta vcetne prehledu se vejde na telefon 360x640 bez rolovani', await page.evaluate(() => $('card').scrollHeight <= $('card').clientHeight + 1));
+  await page.setViewportSize({ width: 420, height: 760 });
+  await page.waitForTimeout(250);
+  // před Hrát se klepnutím na balonek nic nepočítá
+  await putBalloons(page, [{ x: 210, y: 300, i: 0 }]);
+  await page.evaluate(() => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.left + 210, clientY: r.top + 300, bubbles: true })); });
+  check('uvod bum: pred Hrat se klepnuti na balonek nepocita', await page.evaluate(() => freeCount === 0 && balloons.length === 1));
+  await page.click('#go');
+  await page.waitForTimeout(200);
+  const g = await page.evaluate(() => ({ overlay: !$('overlay').classList.contains('hide'), state, count: $('fcount').textContent, balloons: balloons.length }));
+  check('uvod bum: po Hrat zmizi uvod, hra bezi a pocitadlo je na 0', !g.overlay && g.state === 'play' && g.count === '🎈 0');
+  check('uvod bum: ikony neznecistily hru (po startu zadne zbytkove balonky z nahledu)', g.balloons <= 2);
+  check('uvod bum: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Tlačítko Hrát má před nápisem obrázek (ikonu přehrání), aby ho poznaly i děti, které nečtou. Platí na obou úvodních obrazovkách.
+async function tlacitkoHrat() {
+  for (const [nazev, sel] of [['praskani', '#mPop'], ['bum', '#mFree'], ['foukani', '#mInf']]) {
+    const { browser, page, errors } = await launch();
+    await page.click(sel);
+    await page.waitForTimeout(250);
+    const g = await page.evaluate(() => {
+      const go = $('go'), svg = go.querySelector('svg'), sr = svg ? svg.getBoundingClientRect() : null, gr = go.getBoundingClientRect();
+      let textLeft = null; const w = document.createTreeWalker(go, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (n.textContent.includes('Hrát')) { const rg = document.createRange(); rg.selectNodeContents(n); textLeft = rg.getBoundingClientRect().left; }
+      return { has: !!svg, first: go.firstElementChild === svg, w: sr && sr.width, h: sr && sr.height, vis: svg && getComputedStyle(svg).display !== 'none', before: sr && textLeft !== null && sr.right <= textLeft + 1, inside: sr && sr.left >= gr.left && sr.right <= gr.right, text: go.textContent.trim(), hidden: svg && svg.getAttribute('aria-hidden') === 'true', play: svg && !!svg.querySelector('path') };
+    });
+    check(`hrat (${nazev}): pred napisem je obrazek (ikona prehrani)`, g.has && g.first && g.play);
+    check(`hrat (${nazev}): ikona je dost velka (aspon 20 px) a viditelna`, g.w >= 20 && g.h >= 20 && g.vis);
+    check(`hrat (${nazev}): ikona je vlevo pred napisem a uvnitr tlacitka`, g.before && g.inside);
+    check(`hrat (${nazev}): napis zustava Hrat a ikona je pro ctecky skryta`, g.text === 'Hrát' && g.hidden);
+    check(`hrat (${nazev}): bez chyb v konzoli`, errors.length === 0);
+    await browser.close();
+  }
+}
+
+// Úvodní karty Praskání a Bumu jsou jednotné: stejné pořadí (nadpis, text, Hrát, domů, přehled), stejné písmo, ikony a okraje.
+async function uvodJednotny() {
+  const res = {};
+  for (const [nazev, sel] of [['praskani', '#mPop'], ['bum', '#mFree'], ['foukani', '#mInf']]) {
+    const { browser, page, errors } = await launch();
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.waitForTimeout(250);
+    await page.click(sel);
+    await page.waitForTimeout(300);
+    res[nazev] = await page.evaluate(() => {
+      const r = e => e.getBoundingClientRect(), g = r($('go')), l = r($('legend')), t = r($('om')), hb = r($('home')), hs = getComputedStyle($('home')), title = r($('ot'));
+      const row = document.querySelector('#legend .lg'), ic = row.querySelector('svg,canvas'), cs = getComputedStyle(row);
+      return {
+        order: title.bottom <= t.top + 1 && t.bottom <= g.top + 1 && g.bottom <= l.top + 1 && !$('toMenu'),
+        homeTop: hb.width > 0 && hs.display !== 'none' && hs.visibility !== 'hidden',
+        inView: g.bottom <= innerHeight,
+        font: cs.fontSize, lh: cs.lineHeight, margin: cs.marginTop, iw: Math.round(r(ic).width), ih: Math.round(r(ic).height),
+        pad: getComputedStyle($('card')).padding, titleSize: getComputedStyle($('ot')).fontSize, textSize: getComputedStyle($('om')).fontSize
+      };
+    });
+    res[nazev].errors = errors.length;
+    await browser.close();
+  }
+  const a = res.praskani, b = res.bum, f = res.foukani;
+  check('uvod jednotny: u Praskani je poradi nadpis, text, Hrat, prehled (bez tlacitka domu v karte)', a.order);
+  check('uvod jednotny: u Bumu je stejne poradi', b.order);
+  check('uvod jednotny: domu vlevo nahore je videt u Praskani i Bumu', a.homeTop && b.homeTop);
+  check('uvod jednotny: tlacitko Hrat je u Praskani videt bez rolovani', a.inView);
+  check(`uvod jednotny: stejna velikost pisma v prehledu (${a.font} a ${b.font})`, a.font === b.font && a.lh === b.lh);
+  check('uvod jednotny: stejne mezery mezi radky prehledu', a.margin === b.margin);
+  check(`uvod jednotny: stejna velikost ikon (${a.iw}x${a.ih} a ${b.iw}x${b.ih})`, a.iw === b.iw && a.ih === b.ih);
+  check('uvod jednotny: stejne okraje karty a velikost nadpisu i textu', a.pad === b.pad && a.titleSize === b.titleSize && a.textSize === b.textSize);
+  check('uvod jednotny: u Foukani je stejne poradi a Hrat je videt bez rolovani', f.order && f.inView && f.homeTop);
+  check('uvod jednotny: Foukani ma stejne pismo, ikony, okraje i nadpis', f.font === a.font && f.lh === a.lh && f.margin === a.margin && f.iw === a.iw && f.ih === a.ih && f.pad === a.pad && f.titleSize === a.titleSize && f.textSize === a.textSize);
+  check('uvod jednotny: bez chyb v konzoli', a.errors === 0 && b.errors === 0 && f.errors === 0);
+}
+
+// Foukání má úvodní kartu: hra začne až po Hrát, pumpa před tím nic nenafoukne a nadpis je jako u ostatních her.
+async function uvodFoukani() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mInf');
+  await page.waitForTimeout(300);
+  const a = await page.evaluate(() => ({
+    shown: !$('overlay').classList.contains('hide'), title: $('ot').textContent, text: $('om').textContent.length > 20,
+    rows: document.querySelectorAll('#legend .lg').length, noBalloon: !inf.b && balloons.length === 0,
+    go: $('go').textContent.trim(), mode
+  }));
+  check('foukani uvod: po klepnuti se ukaze uvodni karta s nadpisem Foukani', a.shown && a.title.includes('Foukání') && a.text);
+  check('foukani uvod: karta ma prehled (aspon 2 radky) a Hrat', a.rows >= 2 && a.go === 'Hrát');
+  check('foukani uvod: pred Hrat neni zadny balonek', a.noBalloon);
+  check('foukani uvod: pumpa neni pod kartou videt', await page.evaluate(() => getComputedStyle($('pump')).display === 'none'));
+  await page.evaluate(() => pump());
+  const k = await page.evaluate(() => inf.size);
+  check('foukani uvod: pumpa pred Hrat nic nenafoukne', k === 0 || k === undefined);
+  await page.click('#go');
+  await page.waitForTimeout(300);
+  const b = await page.evaluate(() => ({ hidden: $('overlay').classList.contains('hide'), balloon: !!inf.b && balloons.length === 1, mode }));
+  check('foukani uvod: po Hrat karta zmizi a objevi se balonek', b.hidden && b.balloon && b.mode === 'inflate');
+  await page.click('#pump');
+  const c = await page.evaluate(() => inf.size);
+  check('foukani uvod: po Hrat pumpa nafukuje', c > 0);
+  check('foukani uvod: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Slupka kaštanu: hodně trnů různé délky a rozestupů a mírně elipsovitý tvar (ne pravidelná hvězda jako slunce).
+async function bumTvarSlupky() {
+  const { browser, page, errors } = await launch();
+  const info = await page.evaluate(() => {
+    if (typeof CHESTNUT === 'undefined') return null;
+    const sp = CHESTNUT.spikes, lens = sp.map(k => k.len), mean = lens.reduce((a, b) => a + b, 0) / lens.length;
+    const sd = Math.sqrt(lens.reduce((a, b) => a + (b - mean) * (b - mean), 0) / lens.length);
+    const ang = sp.map(k => ((k.a % 6.283185) + 6.283185) % 6.283185).sort((a, b) => a - b);
+    const gaps = ang.map((a, i) => (i ? a - ang[i - 1] : a + 6.283185 - ang[ang.length - 1]));
+    const gm = gaps.reduce((a, b) => a + b, 0) / gaps.length, gs = Math.sqrt(gaps.reduce((a, b) => a + (b - gm) * (b - gm), 0) / gaps.length);
+    return { n: sp.length, cvLen: sd / mean, cvGap: gs / gm, ellipse: CHESTNUT.rx / CHESTNUT.ry };
+  });
+  check('slupka: existuje definice tvaru (CHESTNUT)', !!info);
+  if (info) {
+    check('slupka: aspon 30 trnu (hustá, ne jen par paprsku)', info.n >= 30);
+    check('slupka: delka trnu je ruzna (variacni koeficient aspon 0,25)', info.cvLen >= .25);
+    check('slupka: rozestupy trnu jsou nepravidelne (variacni koeficient aspon 0,25)', info.cvGap >= .25);
+    check('slupka: telo je elipsovite (pomer os aspon 1,15)', info.ellipse >= 1.15);
+  }
+  // silueta se po otočení o 22,5° nepřekrývá sama se sebou (pravidelná 16cípá hvězda by se překryla úplně)
+  const iou = await page.evaluate(() => {
+    const dprs = dpr, S = Math.round(300 * dprs);
+    const mask = rot => {
+      cx.setTransform(dprs, 0, 0, dprs, 0, 0); cx.clearRect(0, 0, W, H);
+      spikyBall(150, 150, 60, rot);
+      const d = cx.getImageData(0, 0, S, S).data, m = new Uint8Array(S * S);
+      for (let i = 0; i < S * S; i++) m[i] = d[i * 4 + 3] > 60 ? 1 : 0;
+      cx.clearRect(0, 0, W, H); return m;
+    };
+    const a = mask(0), b = mask(Math.PI / 8); let inter = 0, uni = 0;
+    for (let i = 0; i < a.length; i++) { if (a[i] && b[i]) inter++; if (a[i] || b[i]) uni++; }
+    return inter / uni;
+  });
+  check(`slupka: silueta po otoceni o 22,5° se neshoduje (IoU ${iou.toFixed(3)} < 0,93)`, iou < .93);
+  check('slupka: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Kaštan: obrázek trnité slupky je celý uvnitř tmavě zeleného balonku.
+async function bumVzhledKastanu() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  await page.waitForTimeout(150);
+  const r = await page.evaluate(() => {
+    spawnT = 1e9; balloons = [];
+    spawnSpecial('chestnut');
+    const b = balloons[0];
+    b.x = b.dx = 200; b.y = 300; b.r = b.rx = b.ry = 30; b.vy = 0; b.sw = 0;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+    const a = (x, y) => cx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data;
+    let above = 0;
+    for (let y = 235; y <= 267; y += 2) for (let x = 170; x <= 230; x += 2) if (a(x, y)[3] > 0) above++;
+    const c = a(200, 300 + 1.2);
+    return { above, light: c[3] > 200 && c[1] > 130 && c[1] > c[0] && c[0] > 70, rim: a(200 + 26, 300)[3] > 200 };
+  });
+  check('kastan: nad balonkem nic neprecnivá', r.above === 0);
+  check('kastan: uprostred je svetle zelena slupka', r.light);
+  check('kastan: balonek kolem obrazku je tmave zeleny a plny', r.rim);
+  check('kastan: vykresleni bez chyby', errors.length === 0);
+  await browser.close();
+}
+
+// Speciální balonky mají vlastní originální barvy: blesk zlatá, bomba sytě rudá, šipky tmavě hnědé.
+async function bumBarvySpecialu() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  await page.waitForTimeout(150);
+  const want = { bolt: [0xd4, 0xa2, 0x1a], bomb: [0xb3, 0x00, 0x1b], arrow: [0x5a, 0x34, 0x18], fire: [0xff, 0x55, 0x00], chestnut: [0x1d, 0x5c, 0x2a] };
+  const r = await page.evaluate((want) => {
+    const out = {};
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    for (const kind of Object.keys(want)) {
+      spawnT = 1e9; balloons = []; spawnSpecial(kind);
+      const b = balloons[0]; b.x = b.dx = 200; b.y = 300; b.r = b.rx = b.ry = 30; b.vy = 0; b.sw = 0;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+      const d = cx.getImageData(Math.round((200 - 25) * dpr), Math.round(300 * dpr), 1, 1).data;
+      const got = [d[0], d[1], d[2]];
+      out[kind] = { got, off: dist(got, want[kind]), minNormal: Math.min(...COLORS.map(c => dist(want[kind], hex(c.c)))) };
+    }
+    return out;
+  }, want);
+  for (const kind of Object.keys(want)) {
+    check(`barva: ${kind} ma svou barvu (odchylka ${Math.round(r[kind].off)})`, r[kind].off < 14);
+    check(`barva: ${kind} se lisi od vsech beznych barev (vzdalenost ${Math.round(r[kind].minNormal)})`, r[kind].minNormal > 45);
+  }
+  check('barva: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Bomba: obrázek bomby s knotem je celý uvnitř balonku (nad balonkem nic nepřečnívá).
+async function bumVzhledBomby() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  await page.waitForTimeout(150);
+  const r = await page.evaluate(() => {
+    spawnT = 1e9; balloons = [];
+    spawnSpecial('bomb');
+    const b = balloons[0];
+    b.x = b.dx = 200; b.y = 300; b.r = b.rx = b.ry = 30; b.vy = 0; b.sw = 0;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+    const a = (x, y) => cx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data;
+    // pás nad balonkem (pod horním okrajem 270 je tělo, nad ním má být prázdno)
+    let above = 0;
+    for (let y = 235; y <= 267; y += 2) for (let x = 170; x <= 230; x += 2) if (a(x, y)[3] > 0) above++;
+    // uvnitř tělesa bomby (tmavá koule) a těleso balonku kolem (barevné)
+    const core = a(200 - 1.5, 300 + 3.6);
+    const dark = core[3] > 200 && core[0] < 90 && core[1] < 90 && core[2] < 110;
+    const ring = a(200 + 25, 300);
+    return { above, dark, ringAlpha: ring[3] };
+  });
+  check('bomba: nad balonkem nic neprecnivá (zadny knot nahore)', r.above === 0);
+  check('bomba: uvnitr balonku je tmava koule bomby', r.dark);
+  check('bomba: balonek kolem obrazku je barevny (ne tmavy)', r.ringAlpha > 200);
+  check('bomba: vykresleni bez chyby', errors.length === 0);
+  await browser.close();
+}
+
+// Počítadlo uprostřed nahoře, rekord vpravo nahoře, domů vlevo; nic se nepřekrývá ani na úzkém telefonu.
+async function bumRozlozeniHUD() {
+  for (const [w, h] of [[360, 640], [420, 760], [820, 1100]]) {
+    const { browser, page, errors } = await launch();
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(250);
+    await openBum(page);
+    await page.waitForTimeout(200);
+    const L = await page.evaluate(() => {
+      const f = $('fcount').getBoundingClientRect(), b = $('fbest').getBoundingClientRect(), m = $('home').getBoundingClientRect();
+      return { fc: (f.left + f.right) / 2, W: innerWidth, fcL: f.left, fcR: f.right, fcT: f.top, bL: b.left, bR: b.right, bT: b.top, mR: m.right };
+    });
+    check(`hud ${w}px: pocitadlo je uprostred`, Math.abs(L.fc - L.W / 2) <= 3);
+    check(`hud ${w}px: rekord je vpravo nahore ve stejne rade`, L.bR >= L.W - 20 && L.bR <= L.W && Math.abs(L.bT - L.fcT) <= 20);
+    check(`hud ${w}px: nic se nepřekryva (domu < pocitadlo < rekord)`, L.mR < L.fcL && L.fcR + 4 <= L.bL);
+    check(`hud ${w}px: bez chyb v konzoli`, errors.length === 0);
+    await browser.close();
+  }
+}
+
+(async () => {
+  await fxKresleni();
+  await praskaniRegrese();
+  await spolecneFunkce();
+  await bumMenuAPocitadlo();
+  await bumBezUlozeni();
+  await bumSpecialy();
+  await bumMracnaLebky();
+  await bumUvod();
+  await tlacitkoHrat();
+  await uvodJednotny();
+  await uvodFoukani();
+  await bumTvarSlupky();
+  await bumVzhledKastanu();
+  await bumBarvySpecialu();
+  await bumVzhledBomby();
+  await bumRozlozeniHUD();
+  await bumRekordPrubezne();
+  await bumEfekty();
+  await ostatniRezimy();
+  await verzeAUzkyTelefon();
+  console.log(fail === 0 ? `ALL PASSED (${pass})` : `FAILED ${fail} of ${pass + fail}`);
+  process.exit(fail === 0 ? 0 : 1);
+})();
