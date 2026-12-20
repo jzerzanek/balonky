@@ -175,7 +175,7 @@ async function bumSpecialy() {
   await page.waitForTimeout(150);
   await page.evaluate(() => { spawnT = 1e9; balloons = []; });
   check('specialy: spawnSpecial existuje', await page.evaluate(() => typeof spawnSpecial === 'function' && typeof specialOnScreen === 'function'));
-  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch' };
+  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch', magnet: 'mg' };
   for (const kind of Object.keys(flags)) {
     const r = await page.evaluate(([kind, flag]) => {
       balloons = []; spawnSpecial(kind);
@@ -190,27 +190,27 @@ async function bumSpecialy() {
     const kinds = new Set();
     for (let k = 0; k < 1000; k++) {
       spawnFree();
-      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); });
+      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); if (b.mg) kinds.add('mg'); });
       balloons = [];
     }
     return { n: freeSpecials, kinds: kinds.size };
   });
   check('specialy: za 1000 balonku je 71 az 100 specialnich (interval 10 az 14)', interval.n >= 71 && interval.n <= 100);
-  check('specialy: objevi se vsech sedm druhu', interval.kinds === 7);
+  check('specialy: objevi se vsech osm druhu', interval.kinds === 8);
 
   const never = await page.evaluate(() => {
     balloons = []; freeSince = 0; nextSpecial = 10; let max = 0;
-    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch).length); }
+    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch || b.mg).length); }
     return max;
   });
   check('specialy: nikdy dva specialni najednou', never <= 1);
 
   // vykreslení všech čtyř bez chyby
   await page.evaluate(() => {
-    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 40 + n * 55; b.y = 300; b.vy = 0; });
+    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut', 'magnet'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 30 + n * 48; b.y = 300; b.vy = 0; });
   });
   await page.waitForTimeout(300);
-  check('specialy: vykresleni vsech sedmi bez chyby', errors.length === 0);
+  check('specialy: vykresleni vsech osmi bez chyby', errors.length === 0);
   await browser.close();
 }
 
@@ -535,7 +535,7 @@ async function ostatniRezimy() {
   await page.click('#go');
   await page.waitForTimeout(300);
   const n = await page.evaluate(() => endsNow().length);
-  check('foukani: bezi 9 beznych konců', n === 9);
+  check('foukani: bezi 11 beznych konců', n === 11);
   let okAll = true;
   for (let idx = 0; idx < n; idx++) {
     await page.evaluate(() => { inf.size = .95; inf.end = undefined; });
@@ -548,7 +548,7 @@ async function ostatniRezimy() {
     try { await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 15000 }); } catch (err) { okAll = false; }
     if (!e) okAll = false;
   }
-  check('foukani: vsech 9 konců probehlo do konce', okAll);
+  check('foukani: vsech 11 konců probehlo do konce', okAll);
   check('foukani: bez chyb v konzoli', errors.length === 0);
   await browser.close();
 
@@ -565,8 +565,8 @@ async function ostatniRezimy() {
 
 async function verzeAUzkyTelefon() {
   const { browser, page, errors } = await launch();
-  check('verze: VERSION je 1.4.0', await page.evaluate(() => VERSION) === '1.4.0');
-  check('verze: v menu je napsano verze 1.4.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.4.0');
+  check('verze: VERSION je 1.5.0', await page.evaluate(() => VERSION) === '1.5.0');
+  check('verze: v menu je napsano verze 1.5.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.5.0');
   await page.setViewportSize({ width: 360, height: 640 });
   await page.waitForTimeout(300);
   const fit = await page.evaluate(() => {
@@ -653,7 +653,7 @@ async function bumUvod() {
   check('uvod bum: vysvetleni je napsano (aspon 40 znaku)', u.intro.length >= 40);
   check('uvod bum: tlacitko Hrat', u.go === 'Hrát');
   check('uvod bum: v uvodu neni veta Specialni balonky', !/Speciální balonky/.test(u.intro) && u.intro.includes('Praskej všechno'));
-  check('uvod bum: prehled ma 7 specialnich balonku s popisem', u.rows.length === 7 && u.rows.every(r => r.text.length >= 15));
+  check('uvod bum: prehled ma 8 specialnich balonku s popisem', u.rows.length === 8 && u.rows.every(r => r.text.length >= 15));
   check('uvod bum: kazdy radek ma nakreslenou ikonu balonku', u.rows.every(r => r.n > 300));
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   let minD = 1e9; for (let i = 0; i < u.rows.length; i++) for (let j = i + 1; j < u.rows.length; j++) minD = Math.min(minD, dist(u.rows[i].col, u.rows[j].col));
@@ -663,7 +663,7 @@ async function bumUvod() {
     const c = r.querySelector('canvas').getBoundingClientRect(), t = r.querySelector('span').getBoundingClientRect(), card = $('card').getBoundingClientRect();
     return { left: c.right <= t.left + 1 && c.left >= card.left, sameRow: Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 40, size: c.width >= 30 && c.height >= 38 };
   }));
-  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 7 && lay.every(l => l.left));
+  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 8 && lay.every(l => l.left));
   check('uvod bum: ikona je ve stejne vysce jako jeji text', lay.every(l => l.sameRow));
   check('uvod bum: ikona ma velikost aspon 30 x 38', lay.every(l => l.size));
   // na úzkém telefonu je tlačítko Hrát vidět hned (bez rolování) a stojí nad přehledem
@@ -914,7 +914,198 @@ async function bumRozlozeniHUD() {
   }
 }
 
+// Speciály se střídají: zamíchaný balíček všech osmi druhů, nikdy stejný druh dvakrát po sobě.
+async function bumStridani() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(() => {
+    const seq = []; for (let k = 0; k < 800; k++) seq.push(nextSpecialKind());
+    let dup = 0; for (let k = 1; k < seq.length; k++) if (seq[k] === seq[k - 1]) dup++;
+    let bags = 0, okBags = 0; for (let k = 0; k + 8 <= seq.length; k += 8) { bags++; if (new Set(seq.slice(k, k + 8)).size === 8) okBags++; }
+    // skutecne spawnovani pres spawnFree
+    balloons = []; freeSince = 0; nextSpecial = 10; const real = [];
+    const flagKind = b => b.bm ? 'bomb' : b.jk ? 'pink' : b.zp ? 'bolt' : b.sk ? 'skull' : b.ar ? 'arrow' : b.fr ? 'fire' : b.ch ? 'chestnut' : b.mg ? 'magnet' : null;
+    for (let k = 0; k < 600; k++) { spawnFree(); const s = balloons.find(flagKind); if (s) real.push(flagKind(s)); balloons = []; }
+    let dupReal = 0; for (let k = 1; k < real.length; k++) if (real[k] === real[k - 1]) dupReal++;
+    return { dup, bags, okBags, kinds: new Set(seq).size, real: real.length, dupReal };
+  });
+  check(`stridani: za 800 vyberu nikdy dva stejne po sobe (${r.dup})`, r.dup === 0);
+  check(`stridani: kazdy balicek osmi obsahuje vsech 8 druhu (${r.okBags}/${r.bags})`, r.okBags === r.bags);
+  check('stridani: objevi se vsech osm druhu', r.kinds === 8);
+  check(`stridani: ani pri skutecnem spawnu nejde stejny dvakrat po sobe (${r.real} specialu, ${r.dupReal} shod)`, r.real > 40 && r.dupReal === 0);
+  check('stridani: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Dva nové konce Foukání: roj malých balonků a shoření na popel.
+async function foukaniNoveKonce() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mInf'); await page.waitForTimeout(200); await page.click('#go'); await page.waitForTimeout(300);
+  const force = (name) => page.evaluate((name) => {
+    inf.size = .95; inf.end = undefined; inf.wait = 0;
+    const list = endsNow(), idx = list.indexOf(name), v = (idx + .5) / list.length, r = Math.random; let first = true;
+    Math.random = () => { if (first) { first = false; Math.random = r; return v; } return r(); };
+    finish(); Math.random = r; return inf.end;
+  }, name);
+  check('nove konce: roj i shoreni jsou mezi zakladnimi konci', await page.evaluate(() => endsNow().includes('swarm') && endsNow().includes('burn') && !SCARY_LIST.includes('swarm') && !SCARY_LIST.includes('burn')));
+
+  // Roj: balonek praskne a vyleti hromada malych balonku ruznych barev, ktere se rozletí a nakonec zmizi.
+  const e1 = await force('swarm');
+  const a = await page.evaluate(() => ({ n: minis.length, cols: new Set(minis.map(m => m.i)).size, gone: balloons.length === 0, count: inf.count }));
+  check('roj: konec se vybere', e1 === 'swarm');
+  check(`roj: vyleti hromada malych balonku (${a.n} >= 12) ruznych barev (${a.cols} >= 4)`, a.n >= 12 && a.cols >= 4);
+  check('roj: puvodni balonek praskl', a.gone);
+  await page.waitForTimeout(500);
+  const b = await page.evaluate(() => { const cxm = W / 2, cym = H * .37; return { far: minis.filter(m => Math.hypot(m.x - cxm, m.y - cym) > 80).length, n: minis.length }; });
+  check(`roj: balonky se rozletí do stran (${b.far} z ${b.n})`, b.far >= b.n * .6);
+  await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 8000 });
+  await page.waitForTimeout(200);
+  const c = await page.evaluate(() => ({ n: minis.length, next: !!inf.b && balloons.length === 1 }));
+  check('roj: na konci zmizi vsechny mali a objevi se dalsi balonek', c.n === 0 && c.next);
+
+  // Shoření (samovznícení): nejdřív pár malých plamínků, ty se rozrostou do celého balonku, teprve potom černá, scvrkne se a zbyde popel.
+  await page.evaluate(() => { inf.size = .99; });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { inf.b.i = 0; inf.b.sh = 'star'; });
+  await page.waitForTimeout(150);
+  const orange = () => page.evaluate(() => {
+    const bb = inf.b; if (!bb) return -1;
+    const x0 = Math.max(0, Math.floor((bb.dx - bb.rx * 1.2) * dpr)), y0 = Math.max(0, Math.floor((bb.y - bb.ry * 1.6) * dpr)), w = Math.floor(bb.rx * 2.4 * dpr), h = Math.floor(bb.ry * 3 * dpr);
+    const d = cx.getImageData(x0, y0, w, h).data; let n = 0;
+    for (let k = 0; k < d.length; k += 4) if (d[k] > 235 && d[k + 1] > 110 && d[k + 1] < 215 && d[k + 2] < 80) n++;
+    return n / (dpr * dpr);
+  });
+  const e2 = await force('burn');
+  const at = (tt) => page.waitForFunction(x => inf.t >= x, tt, { timeout: 8000 });
+  const snap = () => page.evaluate(() => ({ t: inf.t, fl: inf.b.flame, big: inf.b.big, sc: inf.b.scx, col: inf.b.col, base: COLORS[inf.b.i].c }));
+  // body na obvodu obalkove elipsy, ktere jsou mimo tvar balonku (hvezda) a tedy pruhledne
+  const ring = () => page.evaluate(() => {
+    const bb = inf.b, out = [];
+    for (let k = 0; k < 72; k++) { const an = k / 72 * 6.283, d = cx.getImageData(Math.round((bb.dx + Math.cos(an) * bb.rx * .98) * dpr), Math.round((bb.y + Math.sin(an) * bb.ry * .98) * dpr), 1, 1).data; out.push(d[3]); }
+    return out;
+  });
+  await at(.06); const ring0 = await ring();
+  await at(.35); const s1 = await snap(); const o1 = await orange();
+  await at(1.25); const ring1 = await ring();
+  const empty0 = ring0.filter(v => v < 10).length, filled = ring0.filter((v, k) => v < 10 && ring1[k] > 40).length;
+  check(`shoreni: bez plocheho oranzoveho kruhu kolem balonku (mimo tvar hvezdy bylo ${empty0} prazdnych bodu, zaplnilo se ${filled})`, empty0 >= 20 && filled <= Math.ceil(empty0 * .12));
+  await at(1.9); const s2 = await snap(); const o2 = await orange();
+  await at(3.0); const s3 = await snap(); const o3 = await orange();
+  check('shoreni: konec se vybere', e2 === 'burn');
+  check(`shoreni: na zacatku jen male plaminky (${s1.fl && s1.fl.toFixed(2)} < .35), zadny velky plamen, balonek cely`, s1.fl < .35 && s1.big === 0 && s1.sc === 1);
+  check(`shoreni: potom se plaminky slevaji ve velky plamen (${s2.big && s2.big.toFixed(2)} mezi .3 a .95), balonek je jeste cely`, s2.big > .3 && s2.big < .95 && s2.sc === 1);
+  check(`shoreni: velky plamen balonek pohlti (velikost ${s3.big}, oranzovych pixelu ${Math.round(o1)} -> ${Math.round(o3)}, aspon 5x)`, s3.big === 1 && o3 > o1 * 5 && o3 > 3000);
+  check('shoreni: v plamenech balonek cerna a zmensuje se', s3.sc < .97 && s3.col !== s3.base);
+  await page.waitForFunction(() => balloons.length === 0, null, { timeout: 8000 });
+  const g = await page.evaluate(() => ({ ash: parts.filter(q => q.ash).length, left: parts.length }));
+  check(`shoreni: po shoreni zustane padajici popel (${g.ash} castic)`, g.ash >= 20);
+  await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 8000 });
+  await page.waitForTimeout(200);
+  check('shoreni: pak se objevi dalsi balonek a pocet se zvysil o 2', await page.evaluate(() => !!inf.b && balloons.length === 1 && inf.count === 2));
+  check('nove konce: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Špendlík má ostrou špičku (zužuje se do bodu), ne zakulacenou.
+async function bumSpendlikHrot() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(() => {
+    balloons = []; pulls = []; spawnT = 1e9;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+    pulls.push({ x: 200, y: 300, age: 5, list: [], pinY: 200, pin: true });
+    pullDraw();
+    const w = dy => { const row = cx.getImageData(0, Math.round((200 + dy) * dpr), Math.round(W * dpr), 1).data; let n = 0; for (let k = 3; k < row.length; k += 4) if (row[k] > 40) n++; return n / dpr; };
+    const top = (() => { for (let y = 150; y < 260; y++) if (w(y - 200) > 0) return y - 200; return null; })();
+    return { top, w2: w(top + 2), w6: w(top + 6), w20: w(top + 20), w60: w(top + 60) };
+  });
+  check(`spendlik: hrot je ostry (sirka 2 px pod spickou ${r.w2} <= 3)`, r.w2 <= 3);
+  check(`spendlik: hrot se rovnomerne rozsiruje (${r.w2} <= ${r.w6} < ${r.w20})`, r.w2 <= r.w6 && r.w6 < r.w20);
+  check(`spendlik: dal je telo uzke jehly (${r.w60} px, 3 az 9)`, r.w60 >= 3 && r.w60 <= 9);
+  check('spendlik: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Magnetový balonek: azurový, přitáhne viditelné balonky na místo prasknutí a špendlík zespodu je postupně propíchne.
+async function bumMagnet() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    spawnT = 1e9; balloons = []; poison = []; arrows = []; fires = []; waves = []; chestnuts = []; chainQ = []; flashes = [];
+    spawnSpecial('magnet'); const m = balloons[0];
+    out.flag = !!m.mg; out.sh = m.sh;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); m.x = m.dx = 100; m.y = 100; m.vy = 0; m.sw = 0; draw();
+    const px = cx.getImageData(Math.round(100 * dpr), Math.round((100 + m.ry * .8) * dpr), 1, 1).data; out.col = [px[0], px[1], px[2]];
+    balloons = [];
+    const cxp = W / 2, cyp = H / 2;
+    balloons.push(Object.assign(mk({ x: cxp, y: cyp, i: 0 }), { mg: true }));
+    const far = [[40, 120], [W - 40, 160], [60, H - 120], [W - 60, H - 150], [W / 2, 90]];
+    far.forEach(([x, y], k) => balloons.push(mk({ x, y, i: (k % 6) + 1 })));
+    balloons.forEach(b => { b.vy = 0; b.sw = 0; });
+    window.tick = 0; popTick = () => { window.tick++; };
+    const c0 = freeCount; popFree(0);
+    await wait(1100);
+    const rest = balloons.filter(b => !b.mg);
+    out.left = rest.length;
+    out.near = rest.every(b => Math.hypot(b.dx - cxp, b.y - cyp) < 130);
+    out.pin = typeof pulls !== 'undefined' && pulls.length === 1;
+    await wait(1900);
+    out.after = balloons.length; out.gained = freeCount - c0; out.tick = window.tick; out.pulls = pulls.length;
+    out.held = balloons.some(b => b.held);
+    return out;
+  }, MK);
+  check('magnet: balonek ma priznak mg a kulaty tvar', r.flag && r.sh === 'round');
+  check(`magnet: balonek je azurovy (${r.col})`, r.col[2] > 170 && r.col[1] > 120 && r.col[0] < 80);
+  check('magnet: po prasknuti se vsech 5 balonku stahne k miste prasknuti', r.left === 5 && r.near);
+  check('magnet: spendlik je v pohybu', r.pin);
+  check('magnet: nakonec jsou vsechny propichnute a spocitane (1 + 5)', r.after === 0 && r.gained === 6);
+  check(`magnet: kazdy propichnuty balonek ma zvuk (${r.tick})`, r.tick === 5);
+  check('magnet: po efektu nic nezustane drzet a spendlik zmizi', !r.held && r.pulls === 0);
+  const e = await page.evaluate(async () => {
+    balloons = []; pulls = []; spawnSpecial('magnet'); balloons[0].y = 300; balloons[0].x = balloons[0].dx = 200; popFree(0);
+    await new Promise(r => setTimeout(r, 2500)); return { n: balloons.length, p: pulls.length };
+  });
+  check('magnet: bez dalsich balonku se spendlik jen prolétne bez chyby', e.p === 0);
+  check('magnet: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Balonky zničené efektem speciálního balonku (ne klepnutím) mají také zvuk.
+async function bumZvukEfektu() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), out = {};
+    window.tick = 0; popTick = () => { window.tick++; };
+    const setup = (sp) => { balloons = []; poison = []; arrows = []; fires = []; waves = []; chestnuts = []; chainQ = []; flashes = [];
+      balloons.push(Object.assign(mk({ x: W / 2, y: H / 2, i: 0 }), sp));
+      [[-70, 0], [70, 0], [0, -70], [0, 70]].forEach(([dx, dy], k) => balloons.push(mk({ x: W / 2 + dx, y: H / 2 + dy, i: k + 1 }))); };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    setup({}); tick = 0; window.tick = 0; popFree(0); await wait(100);
+    out.plain = window.tick;
+    setup({ bm: true }); window.tick = 0; popFree(0); await wait(1000);
+    out.bomb = window.tick;
+    setup({ zp: true }); window.tick = 0; popFree(0); await wait(1000);
+    out.bolt = window.tick;
+    setup({ jk: true }); window.tick = 0; popFree(0); await wait(1500);
+    out.pink = window.tick;
+    return out;
+  }, MK);
+  check('zvuk efektu: klepnuty obycejny balonek nehraje zvuk navic', r.plain === 0);
+  check(`zvuk efektu: bomba (${r.bomb}) pusti zvuk za kazdy zniceny balonek`, r.bomb === 4);
+  check(`zvuk efektu: blesk (${r.bolt}) pusti zvuk za kazdy zniceny balonek`, r.bolt >= 2);
+  check(`zvuk efektu: ruzovy (${r.pink}) pusti zvuk za kazdy zniceny balonek`, r.pink === 4);
+  check('zvuk efektu: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
 (async () => {
+  await foukaniNoveKonce();
+  await bumSpendlikHrot();
+  await bumStridani();
+  await bumMagnet();
+  await bumZvukEfektu();
   await fxKresleni();
   await praskaniRegrese();
   await spolecneFunkce();

@@ -35,7 +35,7 @@ Společný kód (vytvoření balonku, rozpoznání kliknutí, prasknutí, část
 
 **Hra.** Balonky stoupají jako v Praskání (náhodná barva a tvar). Nahoře uprostřed počítadlo „🎈 N“ a vpravo nahoře rekord „🏆 N“, uložený v zařízení hned při překonání. Každý prasklý balonek se počítá, i ty, které zničí speciální balonek. Každých 50 balonků konfety a zvonek.
 
-**Speciální balonky.** Každých asi 10 až 14 vytvořených balonků se objeví jeden speciální (jeden ze sedmi druhů), vždy nejvýš jeden najednou.
+**Speciální balonky.** Každých asi 10 až 14 vytvořených balonků se objeví jeden speciální (jeden z osmi druhů), vždy nejvýš jeden najednou.
 - **Bomba:** vyšle **rázovou vlnu**, která se od bomby šíří všemi směry (oranžový prstenec s bílým okrajem a průsvitným jádrem) až do vzdálenosti asi 38 % kratší strany obrazovky (asi 0,55 s). **Balonky zanikají ve chvíli, kdy k nim vlna dorazí** (blízké dřív, vzdálenější později). Zvuk „bum“. Je to sytě rudý balonek s obrázkem kreslené bomby (koule, čepička, hořící knot) celým uvnitř.
 - **Růžový:** zničí všechny balonky na obrazovce v řetězové reakci, zahraje známou fanfáru a třpyt (stejně jako dnes).
 - **Blesk:** zničí všechny balonky ve **vodorovném i svislém** pruhu (asi dvě výšky a šířky balonku kolem něj), tedy v kříži, nový zvuk „zap“ a záblesk přes celou obrazovku oběma směry.
@@ -63,3 +63,11 @@ Společný kód (vytvoření balonku, rozpoznání kliknutí, prasknutí, část
 Přesné barvy a animace efektů, zvuk „zap“ a konkrétní umístění počítadla na obrazovce (podle Foukání).
 
 **Úvod Foukání.** Stejná karta (nadpis „💨 Foukání“, krátký text, tlačítko Hrát s ikonou ▶, pod ním přehled se třemi řádky: klepání, podržení, překvapení). Pumpička je za úvodu skrytá a první balonek se objeví až po Hrát.
+
+**Zvuk efektů.** Balonky zničené efektem speciálního balonku (bomba, růžový, blesk, lebka, šipky, oheň, kaštan) vydají krátké tiché prasknutí (`popTick`, nejvýš jednou za 40 ms, aby se při hromadném výbuchu nesléval hluk). Klepnutý balonek má dál svůj zvuk.
+
+**Magnet (azurový `#00b4d8`, uvnitř bílá podkova s červenými konci).** Po prasknutí se všechny viditelné balonky za 0,8 s plynule stáhnou na místo, kde magnet praskl (do hroznu, s modrými čarami a kruhy), krátce se drží a zespodu přilétne špendlík s ostrou jehlovou špičkou (1500 px/s), který je postupně propíchne zdola nahoru. Každý propíchnutý balonek se počítá a vydá krátké prasknutí. Zvuk: stoupající tón s cinknutím při přitažení, pak svištění špendlíku. Bez dalších balonků proletí špendlík sám. Verze 1.5.0.
+
+**Střídání speciálů.** Druhy se berou ze zamíchaného balíčku všech osmi (`nextSpecialKind`): každý se objeví jednou, než se začne znovu, a stejný druh nikdy nejde dvakrát po sobě (ani na přelomu balíčků). Balíček se při novém spuštění Bumu vynuluje.
+
+**Nové konce Foukání (základní, tedy vždy zapnuté, celkem 11 + 3 strašidelné po zapnutí v Nastavení).** *Roj* (`swarm`): balonek praskne a vyletí z něj 18 malých balonků všech barev, rozlétnou se, zpomalí, vznesou se a zmizí; zvuk prasknutí a tři cinknutí. *Shoření* (`burn`, samovznícení, ~3,7 s): (1) po povrchu balonku naskočí pár maličkých plamínků a ~1,3 s rostou, (2) pak se slijí v jeden velký plamen (vrstvy rudá, oranžová, žlutá, bílé jádro a dva jazyky po stranách), který balonek celý pohltí (do ~2,5 s), (3) v plameni balonek černá a scvrkává se a nakonec se rozpadne na padající popel (`ash`); zvuk praskání ohně. Hlavní seznam: `BASE_ENDS`.
