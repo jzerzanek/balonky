@@ -1,0 +1,65 @@
+# Bum: volné praskání (návrh)
+
+Stav: čeká na schválení. Velikost: malá až střední změna (jeden soubor, `index.html`).
+
+## Proč to děláme
+Tříletý syn hraje Praskání jen chvíli. Barvy ho přestanou bavit, schválně mačká lebku a špatné barvy a přepíná na Foukání. Baví ho, když balonek něco udělá (lebka, růžový balonek s fanfárou) a nikdy neprohrává. Chceme třetí hru, ve které se dá praskat všechno, nic se nedá udělat špatně a speciální balonky dělají legraci a ničí okolí.
+
+## Cíle
+- Třetí tlačítko v úvodním menu: **💥 Bum**.
+- Hra bez cíle, bez zadané barvy, bez mínusových bodů a bez konce. Hraje se do omrzení, ven se jde tlačítkem domů.
+- Počítadlo zničených balonků a rekord.
+- Speciální balonky, které jsou zábavné, a ne trestající.
+- Hratelné bez čtení (jen ikony, zvuky, efekty).
+
+## Nechceme
+- Žádné prohrávání, odečítání bodů ani odpočítávání času.
+- Žádná změna pravidel Praskání.
+- Žádné nové volby v Nastavení a žádné úspěchy či odměny navíc.
+- Nic strašidelného. Čertík, pirát a „twist“ s touto hrou nesouvisí.
+
+## Omezení
+- Celá hra je jeden soubor `index.html`, offline a bez knihoven. Zvuky se generují v kódu.
+- Hraje se dotykem na telefonu a tabletu. Počet balonků na obrazovce je omezený kvůli plynulosti.
+- Po změně se zvýší `VERSION` (navrhuji **1.4.0**) kvůli aktualizaci offline cache.
+
+## Přístupy
+- **A) Třetí tlačítko, které použije stávající Praskání s vypnutými pravidly. VYBRÁNO.** Nejméně nového kódu, vzhled a zvuky jsou známé.
+- B) Samostatná hra s vlastním kódem: čistší, ale spousta kopírovaného kódu.
+- C) Přepínač v Nastavení Praskání: syn by si ho nezapnul sám.
+
+Společný kód (vytvoření balonku, rozpoznání kliknutí, prasknutí, částice, zvuky) se vyjme do funkcí, které používají oba režimy. Velký přepis na třídy se nedělá, jen vyjmutí společných funkcí.
+
+## Návrh
+**Menu.** Tlačítko „💥 Bum“ pod Foukáním a nad Nastavením.
+
+**Hra.** Balonky stoupají jako v Praskání (náhodná barva a tvar). Nahoře uprostřed počítadlo „🎈 N“ a vpravo nahoře rekord „🏆 N“, uložený v zařízení hned při překonání. Každý prasklý balonek se počítá, i ty, které zničí speciální balonek. Každých 50 balonků konfety a zvonek.
+
+**Speciální balonky.** Každých asi 10 až 14 vytvořených balonků se objeví jeden speciální (jeden ze sedmi druhů), vždy nejvýš jeden najednou.
+- **Bomba:** vyšle **rázovou vlnu**, která se od bomby šíří všemi směry (oranžový prstenec s bílým okrajem a průsvitným jádrem) až do vzdálenosti asi 38 % kratší strany obrazovky (asi 0,55 s). **Balonky zanikají ve chvíli, kdy k nim vlna dorazí** (blízké dřív, vzdálenější později). Zvuk „bum“. Je to sytě rudý balonek s obrázkem kreslené bomby (koule, čepička, hořící knot) celým uvnitř.
+- **Růžový:** zničí všechny balonky na obrazovce v řetězové reakci, zahraje známou fanfáru a třpyt (stejně jako dnes).
+- **Blesk:** zničí všechny balonky ve **vodorovném i svislém** pruhu (asi dvě výšky a šířky balonku kolem něj), tedy v kříži, nový zvuk „zap“ a záblesk přes celou obrazovku oběma směry.
+- **Oheň:** sytě oranžový balonek (`#ff5500`) s žlutým plamenem uvnitř. Po prasknutí vznikne **plamen, který rychle stoupá vzhůru** (asi 520 až 600 px/s). Směr se každých 0,2 až 0,45 s nahodile mění **i do stran, ale nejvýš 50° od svislice, takže nikdy neklesá**. Od bočních stěn se odráží a nahoře za okrajem mizí. Špičkou je nakloněn ve směru letu. **Každý balonek, kterého se dotkne, se zapálí**: asi 0,35 s hoří (oranžový nádech, plameny nahoře) a pak praskne (započítá se; hráč ho může mezitím klepnout, počítá se jednou). Najednou jsou nejvýš 3 plameny. Zvuk praskání ohně.
+- **Kaštan:** tmavě zelený balonek (`#1d5c2a`) s obrázkem trnité slupky kaštanu uvnitř (mírně elipsovité tělo a asi 46 hustých nepravidelných trnů různé délky, šířky a rozestupů, ne pravidelná hvězda). Po prasknutí **vyletí trnitý kaštan po balistické křivce** (výstřel šikmo nahoru do jedné ze stran rychlostí 600 až 800 px/s, gravitace asi 1200 px/s²), **odráží se od všech stěn** (od podlahy o něco slaběji) a **každý balonek, kterého se dotkne, praskne**. Žije asi 5 s, najednou jsou nejvýš 3 kaštany. Zvuk výstřelu a tiché „tok“ při odrazu.
+- **Šipky:** tmavě hnědý balonek s obrázkem osmi šipek uvnitř. Po prasknutí vystřelí **osm šipek na všechny strany** (po osmi směrech, rychlost asi 900 px/s), které **propíchnou každý balonek v cestě** a pokračují, dokud neopustí obrazovku. Zvuk „fwip“.
+- **Lebka:** beze trestu. Smutný zvuk, zatřesení na asi 0,6 s a k tomu **5 malých jedovatých zelených nadýchaných mráčků** (poloměr jen asi 4,5 % kratší strany obrazovky), které asi 4,5 s plují po obrazovce (odrážejí se od okrajů) a **každý balonek, kterého se dotknou, zničí** (započítá se). Najednou je nejvýš 12 obláčků.
+
+**Úvod.** Po klepnutí na 💥 Bum se nejdřív ukáže úvodní karta (stejná jako u Praskání): nadpis „💥 Bum“, krátké vysvětlení („Praskej všechno! Nic se nedá udělat špatně, počítá se jen, kolik balonků zničíš.“), hned pod ním **tlačítko Hrát (s ikonou ▶ před nápisem)**, aby je děti měly po ruce bez rolování, a pod ním přehled sedmi speciálních balonků. Každý řádek má **skutečný obrázek balonku** (nakreslený stejným kódem jako ve hře) a krátký popis. Celá karta se vejde na telefon 360×640 bez rolování. Hra začne až po klepnutí na Hrát. Tlačítko Hrát má ikonu ▶ i u Praskání a **úvodní karta Praskání má stejné rozvržení, písmo, ikony a okraje** (tlačítko Hrát hned pod textem, přehled pod ním), ať je to všude jednotné. Tlačítko domů už v kartě není, zůstává jen to vlevo nahoře, které je vidět na každé obrazovce.
+
+**Konec.** Tlačítko domů uloží rekord a vrátí do menu, jako dnes u Praskání.
+
+## Ověření
+- Spuštění hry v headless prohlížeči a vynucení každého speciálního balonku: bomba, růžový, blesk, lebka. Kontrola počítadla a chyb v konzoli.
+- Regrese Praskání: zadaná barva, body, mínusy, konec hry a rekord se chovají jako dnes.
+- Zkouška na všech čtyřech tvarech balonků a na úzké obrazovce telefonu.
+
+## Rozhodnutí, která jsem udělal sám
+- Četnost speciálních balonků, poloměr bomby, šířka blesku, velikost, počet a rychlost jedovatých obláčků, rychlost a počet směrů šipek (osm), rychlost, gravitace a odrazivost kaštanu, rychlost, velikost a doba hoření plamene.
+- Vzhled a barvy (každý speciální má vlastní, odlišnou od běžných): bomba = sytě rudá (`#b3001b`), blesk = zlatá (`#d4a21a`), šipky = tmavě hnědá (`#5a3418`), oheň = sytě oranžová (`#ff5500`), kaštan = tmavě zelená (`#1d5c2a`), růžový a lebka jako dnes.
+- Oslava po 50 balonků. Rekord se ukládá zvlášť pro Bum.
+- Číslo verze 1.4.0.
+
+## Ponecháno realizaci
+Přesné barvy a animace efektů, zvuk „zap“ a konkrétní umístění počítadla na obrazovce (podle Foukání).
+
+**Úvod Foukání.** Stejná karta (nadpis „💨 Foukání“, krátký text, tlačítko Hrát s ikonou ▶, pod ním přehled se třemi řádky: klepání, podržení, překvapení). Pumpička je za úvodu skrytá a první balonek se objeví až po Hrát.
