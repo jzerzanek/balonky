@@ -40,14 +40,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #overlay.hide{display:none}
 body.free #overlay{padding-top:58px}
 /* Úvodní karta (Praskání i Bum): nadpis, text, tlačítka Hrát a domů hned pod textem (aby je děti měly po ruce bez rolování), pod nimi přehled. */
-#card{background:var(--card);border-radius:24px;padding:18px 20px;max-width:340px;text-align:center;box-shadow:0 8px 30px #0003;display:flex;flex-direction:column;align-items:center}
-#card h1{margin:0 0 10px;font-size:1.9rem;order:1}
-#card p{margin:4px 0 12px;line-height:1.45;order:2}
+#card{background:var(--card);border-radius:24px;padding:12px 20px;max-width:340px;text-align:center;box-shadow:0 8px 30px #0003;display:flex;flex-direction:column;align-items:center}
+#card h1{margin:0 0 6px;font-size:1.9rem;order:1}
+#card p{margin:2px 0 8px;line-height:1.45;order:2}
 #card{max-height:100%;overflow:auto}
 #card>#go{order:3}
-#legend{order:5;align-self:stretch;margin:6px 0 0}
+#legend{order:5;align-self:stretch;margin:4px 0 0}
 .lg{display:flex;align-items:center;gap:12px;text-align:left;margin:1px 0;font-size:.85rem;line-height:1.25}
-.lg svg,.lg canvas{flex:none;width:32px;height:40px}
+.lg svg,.lg canvas{flex:none;width:30px;height:38px}
 .lg canvas{position:static;inset:auto;touch-action:auto}
 button{font:inherit;font-weight:800;font-size:1.25rem;padding:12px 34px;border:0;border-radius:999px;background:var(--accent);color:#fff;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -144,7 +144,7 @@ body.free #fbest{display:block}
   </div></div>
 </div>
 <script>
-const VERSION='1.5.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
+const VERSION='1.6.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -193,6 +193,7 @@ function makeBalloon(o){
   if(o.fr)b.fr=true;
   if(o.ch)b.ch=true;
   if(o.mg)b.mg=true;
+  if(o.fz)b.fz=true;
   if(o.zp)b.zp=true;
   if(sc<1)b.small=true;
   return b;
@@ -456,19 +457,19 @@ function startFree(){
   $('overlay').classList.add('hide');
   mode='free';state='play';document.body.className='free';$('menu').classList.add('hide');resize();
   balloons=[];parts=[];puffs=[];flakes=[];drops=[];rings=[];lvSparks=[];lvKisses=[];lvHearts=[];texts=[];
-  specialBag=[];lastKind=null;freeCount=0;lastCelebrate=0;freeSince=0;nextSpecial=12;freeSpecials=0;spawnT=0;sp=1;pauseT=0;chainQ=[];flashes=[];shake=0;poison=[];arrows=[];fires=[];waves=[];chestnuts=[];pulls=[];
+  specialBag=[];lastKind=null;freeCount=0;lastCelebrate=0;freeSince=0;nextSpecial=12;freeSpecials=0;spawnT=0;sp=1;pauseT=0;chainQ=[];flashes=[];shake=0;poison=[];arrows=[];fires=[];waves=[];chestnuts=[];pulls=[];frosts=[];
   try{freeBest=+localStorage.getItem('balonky-bestFree')||0}catch(e){freeBest=0}
   $('fcount').textContent='🎈 0';$('fbest').textContent='🏆 '+freeBest;
   beep(true);
 }
 // Speciální balonky: bomba, růžový (zničí vše), blesk a lebka. Vždy nejvýš jeden najednou.
 function spawnSpecial(kind){
-  const f={bomb:{sh:'round',bm:true},pink:{sh:'round',jk:true},bolt:{sh:'oval',zp:true},skull:{sh:'oval',sk:true},arrow:{sh:'round',ar:true},fire:{sh:'round',fr:true},chestnut:{sh:'round',ch:true},magnet:{sh:'round',mg:true}}[kind];
+  const f={bomb:{sh:'round',bm:true},pink:{sh:'round',jk:true},bolt:{sh:'oval',zp:true},skull:{sh:'oval',sk:true},arrow:{sh:'round',ar:true},fire:{sh:'round',fr:true},chestnut:{sh:'round',ch:true},magnet:{sh:'round',mg:true},freeze:{sh:'round',fz:true}}[kind];
   balloons.push(makeBalloon(Object.assign({i:7},f)));
 }
 // Speciály se střídají: bere se ze zamíchaného balíčku všech druhů, takže se každý objeví jednou, než se začne znovu,
 // a první druh nového balíčku nikdy není stejný jako poslední z předchozího.
-const SPECIAL_KINDS=['bomb','pink','bolt','skull','arrow','fire','chestnut','magnet'];
+const SPECIAL_KINDS=['bomb','pink','bolt','skull','arrow','fire','chestnut','magnet','freeze'];
 let specialBag=[],lastKind=null;
 function nextSpecialKind(){
   if(!specialBag.length){
@@ -479,7 +480,7 @@ function nextSpecialKind(){
   }
   lastKind=specialBag.pop();return lastKind;
 }
-function specialOnScreen(){return balloons.some(b=>b.bm||b.jk||b.zp||b.sk||b.ar||b.fr||b.ch||b.mg);}
+function specialOnScreen(){return balloons.some(b=>b.bm||b.jk||b.zp||b.sk||b.ar||b.fr||b.ch||b.mg||b.fz);}
 function spawnFree(){
   freeSince++;
   if(freeSince>=nextSpecial&&!specialOnScreen()){
@@ -503,7 +504,7 @@ function celebrate(){
 }
 // ---- Efekty speciálních balonků ----
 // Balonky zničené efektem se jen započítají; sami žádný další efekt nespouštějí.
-let chainQ=[],flashes=[],shake=0,poison=[],arrows=[],fires=[],waves=[],chestnuts=[],pulls=[];
+let chainQ=[],flashes=[],shake=0,poison=[],arrows=[],fires=[],waves=[],chestnuts=[],pulls=[],frosts=[];
 const visibleB=o=>o.y<H+o.r&&o.y>-o.r;
 // Krátké prasknutí pro balonky zničené efektem (bomba, blesk, oheň…). Hrají se nejvýš co 40 ms a tišeji než klepnutí,
 // ať se při hromadném výbuchu zvuky neslijí do hluku.
@@ -623,6 +624,106 @@ function poisonDraw(){
 function arrowBurst(b){
   for(let k=0;k<8;k++){const an=k*Math.PI/4;arrows.push({x:b.dx,y:b.y,ux:Math.cos(an),uy:Math.sin(an),sp:900,age:0});}
   arrowSnd();
+}
+// Mrazivý balonek: z místa prasknutí se rozběhne mrazivá vlna, která zmrazí každý balonek na obrazovce (zastaví se, zbělá,
+// dostane rampouchy), padá sníh; po chvilce se zmrazené balonky samy roztříští na ledové střepy.
+const FROST_L=.45,FROST_HOLD=1.25;
+function freezeStart(b){
+  const x=b.dx,y=b.y,R=Math.hypot(W,H);
+  const list=balloons.filter(o=>o!==b&&visibleB(o)).map(o=>({o,d:Math.hypot(o.dx-x,o.y-y),fr:false}));
+  list.forEach(it=>{it.ts=FROST_HOLD+it.d/R*.5;});
+  frosts.push({x,y,R,age:0,list,snow:0});
+  freezeSnd();
+}
+function frostFront(f){return f.R*(1-Math.pow(1-Math.min(1,f.age/FROST_L),2));}
+function frostStep(dt){
+  for(const f of frosts){
+    f.age+=dt;const front=frostFront(f);
+    if(f.age<FROST_HOLD+.4){f.snow+=dt*28;while(f.snow>=1){f.snow--;parts.push({x:Math.random()*W,y:-6,vx:(Math.random()-.5)*30,vy:50+Math.random()*60,l:2.6,g:15,c:'#ffffff'});}}
+    for(const it of f.list){
+      const o=it.o;if(balloons.indexOf(o)<0)continue;
+      if(!it.fr&&it.d<=front){
+        it.fr=true;o.held=true;o.ice=o.ice||0;
+        for(let q=0;q<6;q++){const an=Math.random()*6.28,sp=30+Math.random()*60;parts.push({x:o.dx,y:o.y,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,l:.5,g:0,c:'#ffffff'});}
+      }
+      if(it.fr){o.ice=Math.min(1,o.ice+dt*5);o.col=mixHex(COLORS[o.i].c,'#eaf8ff',.72*o.ice);}
+      if(it.fr&&f.age>=it.ts){
+        if(popPlain(o)){
+          iceTick();
+          for(let q=0;q<12;q++){const an=Math.random()*6.28,sp=80+Math.random()*220;parts.push({x:o.dx+(Math.random()-.5)*o.rx,y:o.y+(Math.random()-.5)*o.ry,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp-120,l:.9+Math.random()*.5,g:900,c:['#ffffff','#d8f3ff','#a9e3fb'][q%3],tri:true,rot:Math.random()*6.28,vr:6+Math.random()*8,sz:4+Math.random()*6});}
+        }
+      }
+    }
+    f.done=f.age>FROST_L&&f.list.every(it=>balloons.indexOf(it.o)<0);
+  }
+  for(const f of frosts)if(f.done)for(const it of f.list)it.o.held=false;
+  frosts=frosts.filter(f=>!f.done);
+}
+function frostDraw(){
+  for(const f of frosts){
+    if(f.age>=FROST_L+.25)continue;
+    const r=frostFront(f),a=1-Math.min(1,f.age/(FROST_L+.25));
+    cx.globalAlpha=a*.35;cx.fillStyle='#e6f8ff';cx.beginPath();cx.arc(f.x,f.y,r,0,6.283);cx.fill();
+    cx.globalAlpha=a;cx.strokeStyle='#bfefff';cx.lineWidth=12;cx.beginPath();cx.arc(f.x,f.y,r,0,6.283);cx.stroke();
+    cx.strokeStyle='#ffffff';cx.lineWidth=4;cx.stroke();
+    cx.globalAlpha=1;
+  }
+}
+// Vločka uvnitř mrazivého balonku: šest ramen s větvičkami, bílá s modrým lemem.
+function flakeShape(x,y,r){
+  cx.beginPath();
+  for(let k=0;k<6;k++){
+    const a=k*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
+    cx.moveTo(x,y);cx.lineTo(x+c*r,y+s*r);
+    const bx=x+c*r*.55,by=y+s*r*.55;
+    cx.moveTo(bx,by);cx.lineTo(bx+Math.cos(a+.7)*r*.3,by+Math.sin(a+.7)*r*.3);
+    cx.moveTo(bx,by);cx.lineTo(bx+Math.cos(a-.7)*r*.3,by+Math.sin(a-.7)*r*.3);
+  }
+}
+function freezeMark(b){
+  const r=b.r*.52;cx.lineCap='round';
+  flakeShape(b.dx,b.y,r);cx.strokeStyle='#2b7bb9';cx.lineWidth=Math.max(4,b.r*.15);cx.stroke();
+  flakeShape(b.dx,b.y,r);cx.strokeStyle='#fff';cx.lineWidth=Math.max(2,b.r*.07);cx.stroke();
+  cx.lineCap='butt';
+}
+// Zmrazený balonek: rampouchy dole a pár ledových jiskřiček (barvu mění o.col, takže sedí na každý tvar).
+function iceMark(b){
+  const e=b.ice,x=b.dx,y=b.y;
+  cx.fillStyle='rgba(255,255,255,.9)';
+  [[-.28,.55,.22],[0,.72,.3],[.28,.55,.2]].forEach(([px,py,l])=>{
+    const X=x+px*b.rx,Y=y+py*b.ry,w=b.rx*.08;
+    cx.beginPath();cx.moveTo(X-w,Y);cx.lineTo(X+w,Y);cx.lineTo(X,Y+b.ry*l*e);cx.closePath();cx.fill();
+  });
+  cx.strokeStyle='rgba(255,255,255,'+(.9*e)+')';cx.lineWidth=2;cx.lineCap='round';
+  [[-.3,-.2,.14],[.25,.08,.1],[-.05,.35,.08]].forEach(([px,py,l])=>{
+    const X=x+px*b.rx,Y=y+py*b.ry,z=b.r*l;
+    cx.beginPath();cx.moveTo(X-z,Y);cx.lineTo(X+z,Y);cx.moveTo(X,Y-z);cx.lineTo(X,Y+z);cx.stroke();
+  });
+  cx.lineCap='butt';
+}
+function freezeSnd(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const n=ac.currentTime,len=Math.floor(ac.sampleRate*.55),buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+    for(let k=0;k<len;k++){const u=k/len;d[k]=(Math.random()*2-1)*(1-u)*(Math.random()<.06?1:.25);}
+    const ns=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+    ns.buffer=buf;f.type='highpass';f.frequency.value=2500;g.gain.value=.5;ns.connect(f);f.connect(g);g.connect(ac.destination);ns.start(n);
+    [2093,3136,2637].forEach((fr,k)=>{const o=ac.createOscillator(),og=ac.createGain(),t0=n+.05+k*.09;
+      o.type='sine';o.frequency.value=fr;og.gain.setValueAtTime(.0001,t0);og.gain.exponentialRampToValueAtTime(.16,t0+.01);og.gain.exponentialRampToValueAtTime(.0001,t0+.45);
+      o.connect(og);og.connect(ac.destination);o.start(t0);o.stop(t0+.5);});
+  }catch(e){}
+}
+// Cinknutí ledu při roztříštění (nejvýš co 40 ms, ať se při mnoha balonkách nesleje).
+let lastIce=0;
+function iceTick(){
+  const tn=performance.now();if(tn-lastIce<40)return;lastIce=tn;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const n=ac.currentTime;
+    for(let k=0;k<3;k++){const o=ac.createOscillator(),g=ac.createGain(),t0=n+k*.025;
+      o.type='sine';o.frequency.value=2600+Math.random()*2600;g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.08,t0+.004);g.gain.exponentialRampToValueAtTime(.0001,t0+.12);
+      o.connect(g);g.connect(ac.destination);o.start(t0);o.stop(t0+.14);}
+  }catch(e){}
 }
 // Magnetový balonek: přitáhne všechny viditelné balonky na místo, kde praskl, a zespodu přilétne špendlík, který je postupně propíchne.
 const PULL_T=.8,PIN_SPEED=1500,PIN_LEN=120;
@@ -868,7 +969,7 @@ function bounceSnd(){
   }catch(e){}
 }
 function specialEffect(b){
-  if(b.mg)magnetStart(b);else if(b.ch)chestnutStart(b);else if(b.fr)fireStart(b);else if(b.bm)bombBlast(b);else if(b.jk)chainPink(b);else if(b.zp)boltStrike(b);else if(b.sk)skullCloud(b);else if(b.ar)arrowBurst(b);
+  if(b.fz)freezeStart(b);else if(b.mg)magnetStart(b);else if(b.ch)chestnutStart(b);else if(b.fr)fireStart(b);else if(b.bm)bombBlast(b);else if(b.jk)chainPink(b);else if(b.zp)boltStrike(b);else if(b.sk)skullCloud(b);else if(b.ar)arrowBurst(b);
 }
 function zapSnd(){
   try{
@@ -911,6 +1012,7 @@ const FREE_LEGEND=[
   ['skull','<b>Lebka:</b> jedovaté mráčky ničí.'],
   ['arrow','<b>Šipky:</b> osm šipek propíchne vše.'],
   ['magnet','<b>Magnet:</b> přitáhne a propíchne.'],
+  ['freeze','<b>Mráz:</b> zmrazí a roztříští balonky.'],
   ['fire','<b>Oheň:</b> plamen letí vzhůru a pálí.'],
   ['chestnut','<b>Kaštan:</b> skáče a praská balonky.']
 ];
@@ -926,7 +1028,7 @@ function legendIcon(kind,mini){
 }
 function introFree(){
   mode='free';state='idle';document.body.className='free';$('menu').classList.add('hide');resize();
-  balloons=[];parts=[];puffs=[];flakes=[];drops=[];rings=[];lvSparks=[];lvKisses=[];lvHearts=[];texts=[];chainQ=[];flashes=[];shake=0;poison=[];arrows=[];fires=[];waves=[];chestnuts=[];pulls=[];
+  balloons=[];parts=[];puffs=[];flakes=[];drops=[];rings=[];lvSparks=[];lvKisses=[];lvHearts=[];texts=[];chainQ=[];flashes=[];shake=0;poison=[];arrows=[];fires=[];waves=[];chestnuts=[];pulls=[];frosts=[];
   try{freeBest=+localStorage.getItem('balonky-bestFree')||0}catch(e){freeBest=0}
   $('fcount').textContent='🎈 0';$('fbest').textContent='🏆 '+freeBest;
   $('ot').textContent='💥 Bum';
@@ -2026,7 +2128,7 @@ function beep(good){
 }
 function burst(b){
   for(let k=0;k<12;k++){const a=Math.random()*6.28,s=80+Math.random()*160;
-    parts.push({x:b.dx,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,l:.6,c:b.sk?'#333':b.jk?'#ff4fa3':b.bm?'#b3001b':b.zp?'#d4a21a':b.ar?'#5a3418':b.fr?'#ff5500':b.ch?'#1d5c2a':b.mg?'#00b4d8':COLORS[b.i].c});}
+    parts.push({x:b.dx,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,l:.6,c:b.sk?'#333':b.jk?'#ff4fa3':b.bm?'#b3001b':b.zp?'#d4a21a':b.ar?'#5a3418':b.fr?'#ff5500':b.ch?'#1d5c2a':b.mg?'#00b4d8':b.fz?'#a9e3fb':b.ice?'#d8f3ff':COLORS[b.i].c});}
 }
 function over(quit){
   state='over';pauseT=0;$('modal').classList.remove('show');$('legend').style.display='none';
@@ -2128,7 +2230,7 @@ function frame(ts){
   for(const f of flashes)f.age+=dt;
   flashes=flashes.filter(f=>f.age<f.L);
   if(shake>0)shake=Math.max(0,shake-dt);
-  poisonStep(dt);arrowStep(dt);fireStep(dt);burnStep(dt);waveStep(dt);chestnutStep(dt);pullStep(dt);miniStep(dt);
+  poisonStep(dt);arrowStep(dt);fireStep(dt);burnStep(dt);waveStep(dt);chestnutStep(dt);pullStep(dt);frostStep(dt);miniStep(dt);
   for(const q of texts){q.y-=50*dt;q.t-=dt;}
   texts=texts.filter(q=>q.t>0);
   if(mode==='inflate')inflateStep(dt);
@@ -2258,7 +2360,7 @@ function draw(){
   cx.save();if(shake>0)cx.translate((Math.random()-.5)*12,(Math.random()-.5)*12);
   for(const b of balloons){
     if(b.rot||b.sc){cx.save();cx.translate(b.dx,b.y);cx.rotate(b.rot||0);if(b.sc)cx.scale(b.scx,b.scy);cx.translate(-b.dx,-b.y);}
-    const ry=b.ry,col=b.sk?'#111':b.jk?'#ff4fa3':b.bm?'#b3001b':b.zp?'#d4a21a':b.ar?'#5a3418':b.fr?'#ff5500':b.ch?'#1d5c2a':b.mg?'#00b4d8':b.col||COLORS[b.i].c,ky=b.sh==='star'?b.r*.86:ry;
+    const ry=b.ry,col=b.sk?'#111':b.jk?'#ff4fa3':b.bm?'#b3001b':b.zp?'#d4a21a':b.ar?'#5a3418':b.fr?'#ff5500':b.ch?'#1d5c2a':b.mg?'#00b4d8':b.fz?'#a9e3fb':b.col||COLORS[b.i].c,ky=b.sh==='star'?b.r*.86:ry;
     if(b.fm==='devil')devilBack(b);
     cx.strokeStyle='rgba(60,60,80,.45)';cx.lineWidth=1.5;cx.beginPath();
     cx.moveTo(b.dx,b.y+ky+4);
@@ -2276,13 +2378,19 @@ function draw(){
     if(b.fr)fireMark(b);
     if(b.ch)chestnutMark(b);
     if(b.mg)magnetMark(b);
+    if(b.fz)freezeMark(b);
+    if(b.ice)iceMark(b);
     if(b.face)face(b);
     if(b.burn!==undefined)burnMark(b);
     if(b.blaze)blazeMark(b);
     if(b.rot||b.sc)cx.restore();
   }
-  puffDraw();fxDraw();flashDraw();waveDraw();poisonDraw();arrowDraw();fireDraw();chestnutDraw();pullDraw();miniDraw();
-  for(const p of parts){cx.globalAlpha=Math.max(0,p.l/.6);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,4,0,6.283);cx.fill();}
+  puffDraw();fxDraw();flashDraw();waveDraw();poisonDraw();arrowDraw();fireDraw();chestnutDraw();pullDraw();frostDraw();miniDraw();
+  for(const p of parts){
+    cx.globalAlpha=Math.max(0,p.l/.6);cx.fillStyle=p.c;cx.beginPath();
+    if(p.tri){const a=p.rot+p.l*p.vr,z=p.sz;cx.moveTo(p.x+Math.cos(a)*z,p.y+Math.sin(a)*z);cx.lineTo(p.x+Math.cos(a+2.3)*z*.7,p.y+Math.sin(a+2.3)*z*.7);cx.lineTo(p.x+Math.cos(a+4.1)*z*.9,p.y+Math.sin(a+4.1)*z*.9);cx.closePath();cx.fill();cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1;cx.stroke();}
+    else{cx.arc(p.x,p.y,4,0,6.283);cx.fill();}
+  }
   cx.globalAlpha=1;
   cx.font='800 34px ui-rounded,"Trebuchet MS",sans-serif';cx.textAlign='center';
   for(const q of texts){cx.globalAlpha=Math.min(1,q.t/.4);cx.fillStyle=q.c;cx.fillText(q.s,q.x,q.y);}
