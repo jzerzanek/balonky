@@ -535,7 +535,7 @@ async function ostatniRezimy() {
   await page.click('#go');
   await page.waitForTimeout(300);
   const n = await page.evaluate(() => endsNow().length);
-  check('foukani: bezi 11 beznych konců', n === 11);
+  check('foukani: bezi 13 beznych konců', n === 13);
   let okAll = true;
   for (let idx = 0; idx < n; idx++) {
     await page.evaluate(() => { inf.size = .95; inf.end = undefined; });
@@ -548,7 +548,7 @@ async function ostatniRezimy() {
     try { await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 15000 }); } catch (err) { okAll = false; }
     if (!e) okAll = false;
   }
-  check('foukani: vsech 11 konců probehlo do konce', okAll);
+  check('foukani: vsech 13 konců probehlo do konce', okAll);
   check('foukani: bez chyb v konzoli', errors.length === 0);
   await browser.close();
 
@@ -565,8 +565,8 @@ async function ostatniRezimy() {
 
 async function verzeAUzkyTelefon() {
   const { browser, page, errors } = await launch();
-  check('verze: VERSION je 1.7.0', await page.evaluate(() => VERSION) === '1.7.0');
-  check('verze: v menu je napsano verze 1.7.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.7.0');
+  check('verze: VERSION je 1.8.0', await page.evaluate(() => VERSION) === '1.8.0');
+  check('verze: v menu je napsano verze 1.8.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.8.0');
   await page.setViewportSize({ width: 360, height: 640 });
   await page.waitForTimeout(300);
   const fit = await page.evaluate(() => {
@@ -1012,6 +1012,85 @@ async function foukaniNoveKonce() {
   await browser.close();
 }
 
+// Konec Foukání „kaštan": nafouknutý balonek zezelená, vyrostou mu bodliny, praskne a vypadne z něj hnědý kaštan
+// s veselým obličejem, který dopadne, párkrát povyskočí a zahihňá se.
+async function foukaniKastan() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mInf'); await page.waitForTimeout(200); await page.click('#go'); await page.waitForTimeout(300);
+  await page.evaluate(() => { inf.b.sh = 'heart'; inf.size = .99; }); await page.waitForTimeout(200);
+  const e = await page.evaluate(() => {
+    window.boings = 0; const ob = nutBoingSnd; nutBoingSnd = (...a) => { window.boings++; ob(...a); };
+    window.gig = []; const og = giggle; giggle = (...a) => { window.gig.push(a[0]); og(...a); };
+    inf.size = .95; inf.end = undefined; inf.wait = 0;
+    const list = endsNow(), idx = list.indexOf('nut'), v = (idx + .5) / list.length, r = Math.random; let first = true;
+    Math.random = () => { if (first) { first = false; Math.random = r; return v; } return r(); };
+    finish(); Math.random = r; return { end: inf.end, base: BASE_ENDS.includes('nut'), scary: SCARY_LIST.includes('nut'), col: COLORS[inf.b.i].c };
+  });
+  check('kastan: je mezi zakladnimi (ne strasidelnymi) konci a vybere se', e.end === 'nut' && e.base && !e.scary);
+  const at = (x) => page.waitForFunction(x => inf.t >= x, x, { timeout: 8000 });
+  await at(.5);
+  const a = await page.evaluate(() => { const c = inf.b.col || ''; const m = c.match(/\d+/g) || [0, 0, 0]; return { g: +m[1] > +m[0] && +m[1] > +m[2], ns: inf.ns && inf.ns.spike, there: balloons.length === 1 }; });
+  check('kastan: balonek nejdriv zezelena (porad cely)', a.g && a.there);
+  await at(1.15);
+  const b = await page.evaluate(() => { const o = inf.ns.out || [], ds = o.map(p => p.d); return { spike: inf.ns.spike, husk: inf.ns.husk, sh: inf.b.sh, shown: balloons.length === 1 && !inf.b.hide, n: o.length, ratio: ds.length ? Math.max(...ds) / Math.min(...ds) : 0 }; });
+  check(`kastan: vyrostou bodliny (${b.spike && b.spike.toFixed(2)} > .8)`, b.husk && b.spike > .8);
+  check('kastan: balonek si zachova svuj tvar (srdicko zustane srdickem a je videt)', b.sh === 'heart' && b.shown);
+  check(`kastan: bodliny rostou z obrysu balonku, ne z kruhu (${b.n} bodlin, pomer vzdalenosti ${b.ratio.toFixed(2)} > 1.15)`, b.n >= 30 && b.ratio > 1.15);
+  await page.waitForFunction(() => inf.ns && inf.ns.nut, null, { timeout: 4000 });
+  const c = await page.evaluate(() => ({ gone: balloons.length === 0, shards: parts.filter(q => q.tri).length, y: inf.ns.nut.y, face: !!inf.ns.nut.face }));
+  check(`kastan: slupka praskne na zelene kousky (${c.shards}) a vypadne kastan`, c.gone && c.shards >= 12);
+  check('kastan: kastan ma vesely oblicej', c.face);
+  let bounces = 0, lastVy = 0, maxY = 0;
+  for (let k = 0; k < 80; k++) { await page.waitForTimeout(25); const n = await page.evaluate(() => inf.ns && inf.ns.nut ? { vy: inf.ns.nut.vy, y: inf.ns.nut.y, H } : null); if (!n) break; if (lastVy > 50 && n.vy < 0) bounces++; lastVy = n.vy; maxY = Math.max(maxY, n.y / n.H); }
+  check(`kastan: kastan dopadne a aspon dvakrat povyskoci (${bounces})`, bounces >= 2);
+  const snd = await page.evaluate(() => ({ boings: window.boings, gig: window.gig }));
+  check(`kastan: kazdy dopad ma vlastni vyrazny zvuk boing (${snd.boings})`, snd.boings >= 2);
+  check(`kastan: smich kastanu je zesileny (${snd.gig})`, snd.gig.length === 1 && snd.gig[0] >= .6);
+  check(`kastan: dopadne nad pumpicku, ne pod ni (${maxY.toFixed(2)} < .8)`, maxY < .8 && maxY > .45);
+  await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 8000 }); await page.waitForTimeout(200);
+  check('kastan: pak se objevi dalsi balonek a kastan zmizi', await page.evaluate(() => !!inf.b && balloons.length === 1 && !(inf.ns && inf.ns.nut)));
+  check('kastan: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Konec Foukání „kuřátko": balonek (ve svém tvaru) zbělá do vajíčka, ťuká a praská, vrchní skořápka odletí
+// a vykoukne žluté kuřátko, které zapípá a mává křidélky.
+async function foukaniKuratko() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mInf'); await page.waitForTimeout(200); await page.click('#go'); await page.waitForTimeout(300);
+  await page.evaluate(() => { inf.b.sh = 'heart'; inf.size = .99; }); await page.waitForTimeout(200);
+  const e = await page.evaluate(() => {
+    window.chirps = 0; const oc = chirpSnd; chirpSnd = (...a) => { window.chirps++; oc(...a); };
+    window.knocks = 0; const ok = knockSnd; knockSnd = (...a) => { window.knocks++; ok(...a); };
+    inf.size = .95; inf.end = undefined; inf.wait = 0;
+    const list = endsNow(), idx = list.indexOf('chick'), v = (idx + .5) / list.length, r = Math.random; let first = true;
+    Math.random = () => { if (first) { first = false; Math.random = r; return v; } return r(); };
+    finish(); Math.random = r; return { end: inf.end, base: BASE_ENDS.includes('chick'), scary: SCARY_LIST.includes('chick') };
+  });
+  check('kuratko: je mezi zakladnimi konci a vybere se', e.end === 'chick' && e.base && !e.scary);
+  const at = (x) => page.waitForFunction(x => inf.t >= x, x, { timeout: 8000 });
+  await at(.55);
+  const a = await page.evaluate(() => { const m = (inf.b.col || '').match(/\d+/g) || [0, 0, 0]; return { egg: m.every(v => +v > 190) && +m[0] >= +m[2], sh: inf.b.sh, shown: balloons.length === 1 }; });
+  check('kuratko: balonek zbela do barvy vajicka a zustane srdickem', a.egg && a.sh === 'heart' && a.shown);
+  await at(1.3);
+  const b = await page.evaluate(() => ({ crack: inf.cs.crack, knocks: window.knocks }));
+  check(`kuratko: po balonku se rozbehne prasklina (${b.crack && b.crack.toFixed(2)} > .8)`, b.crack > .8);
+  check(`kuratko: ozve se tukani (${b.knocks} >= 2)`, b.knocks >= 2);
+  await page.waitForFunction(() => inf.cs && inf.cs.chick, null, { timeout: 4000 });
+  const c1 = await page.evaluate(() => ({ y: inf.cs.chick.y, top: !!inf.cs.top, hidden: balloons.length === 0 || inf.b.hide }));
+  await page.waitForTimeout(450);
+  const c2 = await page.evaluate(() => ({ y: inf.cs.chick.y, topY: inf.cs.top.y, top0: inf.cs.top.y0, flap: inf.cs.chick.flap }));
+  check('kuratko: vrchni skorapka odleti', c1.top && Math.abs(c2.topY - c2.top0) > 20);
+  check(`kuratko: kuratko vykoukne ze skorapky (vyjede nahoru o ${Math.round(c1.y - c2.y)} px)`, c2.y < c1.y - 15);
+  await page.waitForTimeout(900);
+  const d = await page.evaluate(() => ({ chirps: window.chirps, flapMoved: inf.cs && inf.cs.chick && inf.cs.chick.flapMax > .3 }));
+  check(`kuratko: zapipa (${d.chirps} >= 2) a mava kridelky`, d.chirps >= 2 && d.flapMoved);
+  await page.waitForFunction(() => inf.wait <= 0, null, { timeout: 8000 }); await page.waitForTimeout(200);
+  check('kuratko: pak se objevi dalsi balonek', await page.evaluate(() => !!inf.b && balloons.length === 1 && !inf.b.hide && !inf.cs));
+  check('kuratko: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
 // Špendlík má ostrou špičku (zužuje se do bodu), ne zakulacenou.
 async function bumSpendlikHrot() {
   const { browser, page, errors } = await launch();
@@ -1376,6 +1455,8 @@ async function bumZvukEfektu() {
 }
 
 (async () => {
+  await foukaniKuratko();
+  await foukaniKastan();
   await bumRetez();
   await bumBombaDosah();
   await nastaveniReset();

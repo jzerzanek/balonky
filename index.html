@@ -157,7 +157,7 @@ body.free #fbest{display:block}
   </div></div>
 </div>
 <script>
-const VERSION='1.7.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
+const VERSION='1.8.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -311,7 +311,7 @@ function puff(sz){
 }
 const KY={oval:1.2,round:1,heart:1,star:1.1};
 function nextBalloon(){
-  minis=[];
+  minis=[];inf.ns=null;inf.cs=null;
   let i;do{i=Math.floor(Math.random()*7)}while(i===inf.last);inf.last=i;
   const sh=['oval','round','heart','star'][Math.floor(Math.random()*4)];
   inf.b={x:W/2,y:H*.37,r:10,i,sh,sk:false,jk:false,vy:0,ph:0,sw:3,dx:W/2,rx:10,ry:12};
@@ -444,6 +444,8 @@ function inflateStep(dt){
         }
       }
     }
+    else if(b&&inf.end==='nut')nutStep(dt,b);
+    else if(b&&inf.end==='chick')chickStep(dt,b);
     else if(b&&inf.end==='laugh'){b.sw=0;b.x=W/2;const u=inf.t-1.3;b.y=H*.37-(u>0?u*u*500:Math.abs(Math.sin(inf.t*9))*40);}
     if(inf.wait<=0)nextBalloon();
     return;
@@ -1215,7 +1217,7 @@ $('mFree').addEventListener('click',introFree);
 // po obrazovce) se zapínají v Nastavení; ve výchozím stavu jsou vypnuté.
 let scary=false;
 try{scary=localStorage.getItem('balonky-scary')==='1'}catch(e){}
-const BASE_ENDS=['pop','fly','laugh','sneeze','cry','rainbow','santa','kiss','joy','swarm','burn'];
+const BASE_ENDS=['pop','fly','laugh','sneeze','cry','rainbow','santa','kiss','joy','swarm','burn','nut','chick'];
 const SCARY_LIST=['twist','devil','pirate'];
 function endsNow(){return scary?BASE_ENDS.concat(SCARY_LIST):BASE_ENDS;}
 // Roj: balonek praskne a vyletí z něj hromada malých balonků všech barev; rozlétnou se, zpomalí a vznesou se nahoru.
@@ -1293,6 +1295,216 @@ function burnSnd(){
     ws.buffer=wb;wf.type='lowpass';wf.frequency.value=420;wg.gain.value=.35;ws.connect(wf);wf.connect(wg);wg.connect(ac.destination);ws.start(n);
   }catch(e){}
 }
+// Konec Foukání „kuřátko": balonek (ve svém tvaru) zbělá do vajíčka, třikrát ťukne a zatřese se, napříč se rozběhne
+// klikatá prasklina, vrchní skořápka odletí a ze spodní půlky vykoukne žluté kuřátko, zapípá a mává křidélky.
+const CH_T={egg:.5,knock:[.55,.85,1.1],crack:[.5,1.2],brk:1.4,rise:.45,chirp:[1.75,2.3,2.85,3.3],fade:3.6,end:4.05};
+function chickCrackY(b){return b.y-b.ry*.08;}
+// Klikatá čára praskliny napříč balonkem (body relativně ke středu, šířka s rezervou; ořízne se tvarem balonku).
+function chickZig(b){const P=[],w=Math.max(b.rx,b.r)*1.7,n=14,rnd=k=>{const v=Math.sin(k*12.9898+7.1)*43758.5453;return v-Math.floor(v);};for(let k=0;k<=n;k++)P.push([-w+2*w*(k+(k&&k<n?(rnd(k)-.5)*.5:0))/n,(k%2?-1:1)*b.r*(.05+.08*rnd(k+31))]);return P;}
+function chickStep(dt,b){
+  const c=inf.cs,tt=inf.t,sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  b.sw=0;b.y=H*.37;
+  if(!c.chick){
+    b.col=mixHex(c.bc,'#fbecc8',sm(tt/CH_T.egg));
+    while(c.kn<CH_T.knock.length&&tt>=CH_T.knock[c.kn]){c.kn++;knockSnd();c.sh=1;}
+    c.sh=Math.max(0,(c.sh||0)-dt*6);b.x=W/2+Math.sin(tt*70)*6*c.sh;
+    c.crack=sm((tt-CH_T.crack[0])/(CH_T.crack[1]-CH_T.crack[0]));
+    if(tt>=CH_T.brk){
+      b.hide=true;b.x=W/2;c.zig=chickZig(b);popSnd();
+      const yc=chickCrackY(b);
+      c.top={x:b.dx,y:0,y0:0,vx:(Math.random()<.5?-1:1)*(90+Math.random()*60),vy:-520,rot:0,vr:(Math.random()-.5)*7};
+      for(let q=0;q<10;q++){const an=-Math.PI*Math.random(),sp=100+Math.random()*200;parts.push({x:b.dx+(Math.random()-.5)*b.rx,y:yc,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,l:.7,g:900,tri:true,rot:Math.random()*6.28,vr:6,sz:4+Math.random()*4,c:q%2?'#fff3d6':'#ffffff'});}
+      c.chick={x:b.dx,y:yc+b.r*.55,y1:yc-b.r*.18,r:b.r*.5,flap:0,flapMax:0,beak:0,a:1};
+      c.tb=tt;
+    }
+    return;
+  }
+  const k=c.chick,u=sm((tt-c.tb)/CH_T.rise);
+  k.y=k.y1+(chickCrackY(b)+b.r*.55-k.y1)*(1-u)-Math.abs(Math.sin((tt-c.tb)*7))*(u>=1?6:0);
+  const T=c.top;T.vy+=1300*dt;T.x+=T.vx*dt;T.y+=T.vy*dt;T.rot+=T.vr*dt;
+  while(c.ch<CH_T.chirp.length&&tt>=CH_T.chirp[c.ch]){c.ch++;chirpSnd();k.beak=1;}
+  k.beak=Math.max(0,k.beak-dt*4);
+  k.flap=tt>c.tb+CH_T.rise?Math.abs(Math.sin((tt-c.tb)*13)):0;k.flapMax=Math.max(k.flapMax,k.flap);
+  if(tt>CH_T.fade)k.a=Math.max(0,1-(tt-CH_T.fade)/.4);
+}
+// Část tvaru balonku nad prasklinou (top) nebo pod ní (spodek skořápky) jako ořezová cesta.
+function chickClip(b,top){
+  const yc=chickCrackY(b),Z=inf.cs.zig,far=b.ry*3+b.r*3;
+  cx.beginPath();cx.moveTo(b.dx+Z[0][0],yc+Z[0][1]);for(const [px,py] of Z)cx.lineTo(b.dx+px,yc+py);
+  cx.lineTo(b.dx+Z[Z.length-1][0],yc+(top?-far:far));cx.lineTo(b.dx+Z[0][0],yc+(top?-far:far));cx.closePath();cx.clip();
+}
+function eggShell(b,col){cx.beginPath();shape(b);cx.fillStyle=col;cx.fill();cx.strokeStyle='rgba(190,160,110,.8)';cx.lineWidth=2;cx.stroke();}
+function chickDraw(){
+  if(mode!=='inflate'||inf.end!=='chick'||!inf.cs||inf.wait<=0)return;
+  const c=inf.cs,b=inf.b;if(!b)return;
+  const eg='#fbecc8',ink='rgba(120,90,50,.9)';
+  if(!c.chick){
+    // jemný béžový obrys vajíčka, ať je na světlé obloze dobře vidět
+    const e=Math.min(1,inf.t/CH_T.egg);cx.save();cx.beginPath();shape(b);cx.strokeStyle='rgba(190,160,110,'+(.8*e)+')';cx.lineWidth=2.5;cx.stroke();cx.restore();
+    if(c.crack>0){
+      // prasklina roste od středu do stran; ořízne se tvarem balonku
+      const Z=chickZig(b),yc=chickCrackY(b),half=(Z.length-1)/2,n=Math.ceil(half*c.crack);
+      cx.save();cx.beginPath();shape(b);cx.clip();
+      cx.strokeStyle=ink;cx.lineWidth=Math.max(2,b.r*.04);cx.lineJoin='round';cx.beginPath();
+      cx.moveTo(b.dx+Z[Math.floor(half)][0],yc+Z[Math.floor(half)][1]);
+      for(let k=1;k<=n;k++){const i=Math.min(Z.length-1,Math.floor(half)+k);cx.lineTo(b.dx+Z[i][0],yc+Z[i][1]);}
+      cx.moveTo(b.dx+Z[Math.floor(half)][0],yc+Z[Math.floor(half)][1]);
+      for(let k=1;k<=n;k++){const i=Math.max(0,Math.floor(half)-k);cx.lineTo(b.dx+Z[i][0],yc+Z[i][1]);}
+      cx.stroke();cx.restore();
+    }
+    return;
+  }
+  const k=c.chick;
+  cx.save();cx.globalAlpha=k.a;
+  // vrchní skořápka letí pryč a otáčí se
+  const T=c.top;
+  cx.save();cx.translate(T.x,b.y+T.y);cx.rotate(T.rot);cx.translate(-b.dx,-b.y);chickClip(b,true);eggShell(b,eg);cx.restore();
+  // kuřátko za spodní skořápkou
+  drawChick(k);
+  cx.save();chickClip(b,false);eggShell(b,eg);cx.restore();
+  // zubatý okraj spodní skořápky
+  const Z=c.zig,yc=chickCrackY(b);
+  cx.save();cx.beginPath();shape(b);cx.clip();cx.strokeStyle=ink;cx.lineWidth=Math.max(2,b.r*.035);cx.lineJoin='round';
+  cx.beginPath();Z.forEach(([px,py],i)=>{if(i)cx.lineTo(b.dx+px,yc+py);else cx.moveTo(b.dx+px,yc+py);});cx.stroke();cx.restore();
+  cx.restore();
+}
+// Žluté kuřátko: kulaté tělíčko, chocholka, oči s odleskem, oranžový zobáček (při pípnutí otevřený), tvářičky a křidélka.
+function drawChick(k){
+  const r=k.r,x=k.x,y=k.y;
+  cx.save();cx.translate(x,y);
+  for(const s of [-1,1]){cx.save();cx.translate(s*r*.82,r*.15);cx.rotate(s*(-.3-.9*k.flap));cx.fillStyle='#f5b700';cx.beginPath();cx.ellipse(s*r*.18,0,r*.38,r*.2,0,0,6.283);cx.fill();cx.restore();}
+  const g=cx.createRadialGradient(-r*.3,-r*.35,r*.1,0,0,r*1.05);g.addColorStop(0,'#fff08a');g.addColorStop(1,'#ffc21a');
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,r,0,6.283);cx.fill();cx.strokeStyle='rgba(200,140,0,.6)';cx.lineWidth=1.5;cx.stroke();
+  cx.strokeStyle='#ffb000';cx.lineWidth=Math.max(2,r*.07);cx.lineCap='round';
+  [[-.12,-1.25,-.3],[0,-1.32,0],[.12,-1.25,.3]].forEach(([x0,y1,dx])=>{cx.beginPath();cx.moveTo(x0*r,-r*.95);cx.quadraticCurveTo((x0+dx)*r,(y1+.1)*r,(x0+dx*.6)*r,y1*r);cx.stroke();});
+  for(const s of [-1,1]){
+    cx.fillStyle='#1d1d1d';cx.beginPath();cx.arc(s*r*.33,-r*.2,r*.12,0,6.283);cx.fill();
+    cx.fillStyle='#fff';cx.beginPath();cx.arc(s*r*.33+r*.04,-r*.25,r*.04,0,6.283);cx.fill();
+    cx.fillStyle='rgba(255,120,120,.45)';cx.beginPath();cx.ellipse(s*r*.55,r*.1,r*.13,r*.08,0,0,6.283);cx.fill();
+  }
+  const o=k.beak*r*.12;
+  cx.fillStyle='#ff8c1a';cx.beginPath();cx.moveTo(-r*.15,r*.02);cx.lineTo(r*.15,r*.02);cx.lineTo(0,r*.2-o*.2);cx.closePath();cx.fill();
+  if(o>0){cx.beginPath();cx.moveTo(-r*.13,r*.06+o);cx.lineTo(r*.13,r*.06+o);cx.lineTo(0,r*.24+o);cx.closePath();cx.fill();}
+  cx.restore();
+}
+function knockSnd(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const n=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+    o.type='triangle';o.frequency.setValueAtTime(420,n);o.frequency.exponentialRampToValueAtTime(160,n+.06);
+    g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.35,n+.004);g.gain.exponentialRampToValueAtTime(.0001,n+.09);
+    o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+.1);
+  }catch(e){}
+}
+// „Píp" kuřátka: dvakrát rychle klesající vysoký tón (jako opravdové kuřátko), dost hlasitě, aby byl slyšet i z telefonu.
+function chirpSnd(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const n=ac.currentTime;
+    [0,.2].forEach(d=>{const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),t0=n+d;
+      o.type='triangle';o.frequency.setValueAtTime(3600,t0);o.frequency.exponentialRampToValueAtTime(2200,t0+.15);
+      o2.type='sine';o2.frequency.setValueAtTime(1800,t0);o2.frequency.exponentialRampToValueAtTime(1100,t0+.15);
+      g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.35,t0+.012);g.gain.setValueAtTime(.35,t0+.08);g.gain.exponentialRampToValueAtTime(.0001,t0+.17);
+      o.connect(g);o2.connect(g);g.connect(ac.destination);o.start(t0);o2.start(t0);o.stop(t0+.18);o2.stop(t0+.18);});
+  }catch(e){}
+}
+// Konec Foukání „kaštan": balonek zezelená, vyrostou mu bodliny jako slupce kaštanu, zatřese se, praskne a vypadne
+// z něj lesklý hnědý kaštan s veselým obličejem; dopadne nad pumpičku, párkrát povyskočí, zahihňá se a zmizí.
+const NUT_T={green:.5,husk:.35,spike:.7,shake:1.05,pop:1.45,giggle:2.3,fade:3.2,end:3.6};
+// Obrys balonku jeho vlastním tvarem: pro každý směr najde (půlením) vzdálenost okraje od středu, ať bodliny sedí i na srdíčku a hvězdě.
+function nutOutline(b){
+  const out=[],N=CHESTNUT.spikes.length,x=b.dx,y=b.y;
+  cx.save();cx.setTransform(1,0,0,1,0,0);cx.scale(dpr,dpr);cx.beginPath();shape(b);
+  for(let k=0;k<N;k++){
+    const a=k/N*6.283+.05;let lo=0,hi=Math.max(b.rx,b.ry)*1.6;
+    for(let it=0;it<14;it++){const m=(lo+hi)/2;if(cx.isPointInPath((x+Math.cos(a)*m)*dpr,(y+Math.sin(a)*m)*dpr))lo=m;else hi=m;}
+    out.push({a,d:lo});
+  }
+  cx.restore();return out;
+}
+// Dopad kaštanu: dřevěné „ťuk" a pružné „bóing" ve vyšších tónech, které telefonní reproduktor dobře zahraje
+// (hluboký odskok z Bumu je na telefonu skoro neslyšný). Síla podle rychlosti dopadu.
+function nutBoingSnd(k){
+  k=Math.max(.45,k||1);
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const n=ac.currentTime;
+    const c=ac.createOscillator(),cg=ac.createGain();c.type='triangle';c.frequency.setValueAtTime(1300,n);c.frequency.exponentialRampToValueAtTime(500,n+.04);
+    cg.gain.setValueAtTime(.0001,n);cg.gain.exponentialRampToValueAtTime(.5*k,n+.003);cg.gain.exponentialRampToValueAtTime(.0001,n+.06);c.connect(cg);cg.connect(ac.destination);c.start(n);c.stop(n+.07);
+    const o=ac.createOscillator(),g=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();
+    o.type='triangle';o.frequency.setValueAtTime(520,n);o.frequency.exponentialRampToValueAtTime(950,n+.18);
+    l.frequency.value=22;lg.gain.value=60;l.connect(lg);lg.connect(o.frequency);
+    g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.45*k,n+.01);g.gain.exponentialRampToValueAtTime(.0001,n+.24);
+    o.connect(g);g.connect(ac.destination);o.start(n);l.start(n);o.stop(n+.25);l.stop(n+.25);
+  }catch(e){}
+}
+function nutFloor(){return Math.min(H*.72,H-175);}
+function nutStep(dt,b){
+  const n=inf.ns,tt=inf.t,sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  b.sw=0;b.y=H*.37;
+  if(!n.nut){
+    b.col=mixHex(n.bc,'#5e9a2c',sm(tt/NUT_T.green));
+    if(tt>=NUT_T.husk&&!n.husk){n.husk=true;n.out=nutOutline(b);}
+    n.spike=sm((tt-NUT_T.husk)/NUT_T.spike);
+    n.shk=tt>NUT_T.shake?Math.sin(tt*55)*Math.min(1,(tt-NUT_T.shake)/.3)*5:0;b.x=W/2+n.shk;
+    if(tt>=NUT_T.pop){
+      n.husk=false;balloons=[];popSnd();
+      for(let q=0;q<18;q++){const an=Math.random()*6.28,sp=120+Math.random()*240;parts.push({x:b.dx+Math.cos(an)*b.r*.6,y:b.y+Math.sin(an)*b.r*.6,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp-100,l:.8+Math.random()*.4,g:900,tri:true,rot:Math.random()*6.28,vr:5+Math.random()*6,sz:6+Math.random()*7,c:['#5e9a2c','#8fc23a','#b7d15a'][q%3]});}
+      n.nut={x:b.dx,y:b.y,vx:(Math.random()<.5?-1:1)*(35+Math.random()*35),vy:-380,r:b.r*.5,face:true,sq:0,a:1,laugh:false};
+    }
+    return;
+  }
+  const q=n.nut,fl=nutFloor();
+  q.vy+=1700*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.sq=Math.max(0,q.sq-dt*5);
+  if(q.y+q.r>fl){q.y=fl-q.r;if(q.vy>140){q.vy=-q.vy*.55;q.vx*=.6;q.sq=1;nutBoingSnd(Math.min(1,q.vy/-500));}else{q.vy=0;q.vx*=.9;}}
+  if(q.x<q.r||q.x>W-q.r){q.vx=-q.vx;q.x=Math.max(q.r,Math.min(W-q.r,q.x));}
+  if(!n.gig&&tt>=NUT_T.giggle){n.gig=true;q.laugh=true;giggle(.7);}
+  if(tt>NUT_T.fade)q.a=Math.max(0,1-(tt-NUT_T.fade)/.4);
+}
+function nutDraw(){
+  if(mode!=='inflate'||inf.end!=='nut'||!inf.ns||inf.wait<=0)return;
+  const n=inf.ns,b=inf.b;
+  if(n.husk&&b&&n.out){
+    // Balonek zůstává ve svém tvaru (zezelená přes b.col); bodliny rostou z jeho skutečného obrysu a uvnitř přibudou tmavší čárky slupky.
+    const x=b.dx,y=b.y,R=b.r,E=CHESTNUT;
+    cx.save();cx.lineJoin='round';cx.strokeStyle='#4f7d1f';cx.lineWidth=Math.max(1,R*.025);
+    n.out.forEach((o,k)=>{
+      const sp=E.spikes[k%E.spikes.length],ca=Math.cos(o.a),sa=Math.sin(o.a),bx=x+ca*o.d,by=y+sa*o.d,hw=sp.w*R*.75,L=(sp.len*R*.55+R*.05)*n.spike,cv=sp.curve*R*.18;
+      if(L<1)return;
+      cx.fillStyle=sp.tone?'#cfe27c':'#b7d15a';
+      cx.beginPath();cx.moveTo(bx+sa*hw-ca*2,by-ca*hw-sa*2);cx.lineTo(bx+ca*L-sa*cv,by+sa*L+ca*cv);cx.lineTo(bx-sa*hw-ca*2,by+ca*hw-sa*2);cx.closePath();cx.fill();cx.stroke();
+    });
+    cx.beginPath();shape(b);cx.clip();
+    cx.strokeStyle='rgba(40,80,15,'+(.55*n.spike)+')';cx.lineWidth=Math.max(1,R*.03);
+    for(const k of E.inner){const ca=Math.cos(k.a),sa=Math.sin(k.a),px=x+ca*k.d*R*.9,py=y+sa*k.d*R*.9,l=k.len*R*.8;cx.beginPath();cx.moveTo(px,py);cx.lineTo(px+ca*l,py+sa*l);cx.stroke();}
+    cx.restore();
+  }
+  if(n.nut)drawNut(n.nut);
+}
+// Lesklý hnědý kaštan se světlou „čepičkou" dole, špičkou nahoře a veselým obličejem.
+function drawNut(q){
+  const r=q.r;
+  cx.save();cx.globalAlpha=q.a;cx.translate(q.x,q.y);cx.scale(1+.16*q.sq,1-.16*q.sq);
+  const body=()=>{cx.beginPath();cx.moveTo(0,-r*1.02);cx.quadraticCurveTo(r*1.08,-r*.8,r,r*.2);cx.quadraticCurveTo(r*.92,r*.98,0,r*.98);cx.quadraticCurveTo(-r*.92,r*.98,-r,r*.2);cx.quadraticCurveTo(-r*1.08,-r*.8,0,-r*1.02);cx.closePath();};
+  const g=cx.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r*1.1);g.addColorStop(0,'#c0712f');g.addColorStop(1,'#5b2a0e');
+  body();cx.fillStyle=g;cx.fill();
+  cx.save();body();cx.clip();cx.fillStyle='#d9b37d';cx.beginPath();cx.ellipse(0,r*.92,r*.95,r*.36,0,0,6.283);cx.fill();cx.restore();
+  body();cx.strokeStyle='#3b1a07';cx.lineWidth=Math.max(1.5,r*.05);cx.stroke();
+  cx.fillStyle='#d9b37d';cx.beginPath();cx.moveTo(-r*.08,-r*.95);cx.lineTo(0,-r*1.14);cx.lineTo(r*.08,-r*.95);cx.closePath();cx.fill();
+  cx.fillStyle='rgba(255,255,255,.45)';cx.beginPath();cx.ellipse(-r*.42,-r*.4,r*.2,r*.12,-.7,0,6.283);cx.fill();
+  if(q.face){
+    for(const s of [-1,1]){
+      cx.fillStyle='#fff';cx.beginPath();cx.arc(s*r*.3,-r*.05,r*.17,0,6.283);cx.fill();
+      cx.fillStyle='#1d1d1d';cx.beginPath();cx.arc(s*r*.3+r*.03,-r*.03,r*.09,0,6.283);cx.fill();
+      cx.fillStyle='#fff';cx.beginPath();cx.arc(s*r*.3+r*.06,-r*.07,r*.03,0,6.283);cx.fill();
+      cx.fillStyle='rgba(255,120,140,.45)';cx.beginPath();cx.ellipse(s*r*.52,r*.2,r*.12,r*.07,0,0,6.283);cx.fill();
+    }
+    cx.strokeStyle='#1d1d1d';cx.lineWidth=Math.max(2,r*.07);cx.lineCap='round';
+    if(q.laugh){const o=.5+.5*Math.abs(Math.sin(t*14));cx.fillStyle='#7a1e1e';cx.beginPath();cx.ellipse(0,r*.3,r*.22,r*.16*o+r*.04,0,0,Math.PI);cx.closePath();cx.fill();cx.stroke();}
+    else{cx.beginPath();cx.arc(0,r*.14,r*.26,.18*Math.PI,.82*Math.PI);cx.stroke();}
+  }
+  cx.restore();
+}
 function finish(){
   const b=inf.b,pool=endsNow().filter(x=>x!==inf.end);
   inf.end=pool[Math.floor(Math.random()*pool.length)];inf.t=0;inf.hold=false;clearTimeout(inf.ht);compStop();
@@ -1320,6 +1532,8 @@ function finish(){
     for(let q=0;q<6;q++)spawnHeart(dvGeo(b),true);joyEndSnd(inf.hts);inf.wait=J_RISE+1.1;}
   else if(inf.end==='cry'){b.face=true;b.fm='cry';cryEnd();inf.wait=3.1;}
   else if(inf.end==='sneeze'){b.face=true;b.fm='wind';inf.sn=false;sneezeSnd();inf.wait=2.7;}
+  else if(inf.end==='chick'){inf.cs={bc:COLORS[b.i].c,crack:0,kn:0,chick:null,top:null,ch:0};b.col=inf.cs.bc;inf.wait=CH_T.end;}
+  else if(inf.end==='nut'){inf.ns={bc:COLORS[b.i].c,spike:0,husk:false,nut:null,gig:false};b.col=inf.ns.bc;chime(3);inf.wait=NUT_T.end;}
   else{b.face=true;giggle();inf.wait=2.2;}
 }
 function face(b){
@@ -1379,7 +1593,8 @@ function flySnd(){
     o.connect(f);f.connect(g);g.connect(ac.destination);o.start(n);l.start(n);o.stop(n+1.45);l.stop(n+1.45);
   }catch(e){}
 }
-function giggle(){
+function giggle(v){
+  v=v||.35;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
     if(ac.state==='suspended')ac.resume();
@@ -1388,7 +1603,7 @@ function giggle(){
       const t0=n+k*.11,o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();
       o.type='sawtooth';o.frequency.setValueAtTime(620+(k%2)*260+k*12,t0);o.frequency.linearRampToValueAtTime(760+(k%2)*260+k*12,t0+.07);
       f.type='bandpass';f.frequency.value=1800;f.Q.value=2;
-      g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.35,t0+.015);g.gain.exponentialRampToValueAtTime(.001,t0+.09);
+      g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(v,t0+.015);g.gain.exponentialRampToValueAtTime(.001,t0+.09);
       o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t0);o.stop(t0+.1);
     }
   }catch(e){}
@@ -2544,6 +2759,7 @@ function draw(){
   cx.clearRect(0,0,W,H);
   cx.save();if(shake>0)cx.translate((Math.random()-.5)*12,(Math.random()-.5)*12);
   for(const b of balloons){
+    if(b.hide)continue;
     if(b.rot||b.sc){cx.save();cx.translate(b.dx,b.y);cx.rotate(b.rot||0);if(b.sc)cx.scale(b.scx,b.scy);cx.translate(-b.dx,-b.y);}
     const ry=b.ry,col=b.sk?'#111':b.jk?'#ff4fa3':b.bm?'#b3001b':b.zp?'#d4a21a':b.ar?'#5a3418':b.fr?'#ff5500':b.ch?'#1d5c2a':b.mg?'#00b4d8':b.fz?'#a9e3fb':b.wd?'#ff5d73':b.rk?'#3a1c71':b.col||COLORS[b.i].c,ky=b.sh==='star'?b.r*.86:ry;
     if(b.fm==='devil')devilBack(b);
@@ -2572,7 +2788,7 @@ function draw(){
     if(b.blaze)blazeMark(b);
     if(b.rot||b.sc)cx.restore();
   }
-  puffDraw();fxDraw();flashDraw();waveDraw();poisonDraw();arrowDraw();fireDraw();chestnutDraw();pullDraw();frostDraw();gustDraw();rocketDraw();miniDraw();
+  puffDraw();fxDraw();flashDraw();waveDraw();poisonDraw();arrowDraw();fireDraw();chestnutDraw();pullDraw();frostDraw();gustDraw();rocketDraw();miniDraw();nutDraw();chickDraw();
   for(const p of parts){
     cx.globalAlpha=Math.max(0,p.l/.6);cx.fillStyle=p.c;cx.beginPath();
     if(p.tri){const a=p.rot+p.l*p.vr,z=p.sz;cx.moveTo(p.x+Math.cos(a)*z,p.y+Math.sin(a)*z);cx.lineTo(p.x+Math.cos(a+2.3)*z*.7,p.y+Math.sin(a+2.3)*z*.7);cx.lineTo(p.x+Math.cos(a+4.1)*z*.9,p.y+Math.sin(a+4.1)*z*.9);cx.closePath();cx.fill();cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1;cx.stroke();}
