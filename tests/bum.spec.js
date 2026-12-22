@@ -175,7 +175,7 @@ async function bumSpecialy() {
   await page.waitForTimeout(150);
   await page.evaluate(() => { spawnT = 1e9; balloons = []; });
   check('specialy: spawnSpecial existuje', await page.evaluate(() => typeof spawnSpecial === 'function' && typeof specialOnScreen === 'function'));
-  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch', magnet: 'mg', freeze: 'fz', wind: 'wd', rocket: 'rk' };
+  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch', magnet: 'mg', freeze: 'fz', wind: 'wd', rocket: 'rk', boot: 'bt', rainbow: 'rb' };
   for (const kind of Object.keys(flags)) {
     const r = await page.evaluate(([kind, flag]) => {
       balloons = []; spawnSpecial(kind);
@@ -190,24 +190,24 @@ async function bumSpecialy() {
     const kinds = new Set();
     for (let k = 0; k < 1000; k++) {
       spawnFree();
-      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); if (b.mg) kinds.add('mg'); if (b.fz) kinds.add('fz'); if (b.wd) kinds.add('wd'); if (b.rk) kinds.add('rk'); });
+      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); if (b.mg) kinds.add('mg'); if (b.fz) kinds.add('fz'); if (b.wd) kinds.add('wd'); if (b.rk) kinds.add('rk'); if (b.bt) kinds.add('bt'); if (b.rb) kinds.add('rb'); });
       balloons = [];
     }
     return { n: freeSpecials, kinds: kinds.size };
   });
   check('specialy: za 1000 balonku je 71 az 100 specialnich (interval 10 az 14)', interval.n >= 71 && interval.n <= 100);
-  check('specialy: objevi se vsech 11 druhu', interval.kinds === 11);
+  check('specialy: objevi se vsech 13 druhu', interval.kinds === 13);
 
   const never = await page.evaluate(() => {
     balloons = []; freeSince = 0; nextSpecial = 10; let max = 0;
-    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch || b.mg || b.fz || b.wd || b.rk).length); }
+    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch || b.mg || b.fz || b.wd || b.rk || b.bt || b.rb).length); }
     return max;
   });
   check('specialy: nikdy dva specialni najednou', never <= 1);
 
   // vykreslení všech čtyř bez chyby
   await page.evaluate(() => {
-    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut', 'magnet', 'freeze', 'wind', 'rocket'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 22 + n * 36; b.y = 300; b.vy = 0; });
+    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut', 'magnet', 'freeze', 'wind', 'rocket', 'boot', 'rainbow'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 20 + n * 30; b.y = 300; b.vy = 0; });
   });
   await page.waitForTimeout(300);
   check('specialy: vykresleni vsech deviti bez chyby', errors.length === 0);
@@ -565,8 +565,8 @@ async function ostatniRezimy() {
 
 async function verzeAUzkyTelefon() {
   const { browser, page, errors } = await launch();
-  check('verze: VERSION je 1.8.0', await page.evaluate(() => VERSION) === '1.8.0');
-  check('verze: v menu je napsano verze 1.8.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.8.0');
+  check('verze: VERSION je 1.9.0', await page.evaluate(() => VERSION) === '1.9.0');
+  check('verze: v menu je napsano verze 1.9.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.9.0');
   await page.setViewportSize({ width: 360, height: 640 });
   await page.waitForTimeout(300);
   const fit = await page.evaluate(() => {
@@ -653,7 +653,7 @@ async function bumUvod() {
   check('uvod bum: vysvetleni je napsano (aspon 40 znaku)', u.intro.length >= 40);
   check('uvod bum: tlacitko Hrat', u.go === 'Hrát');
   check('uvod bum: v uvodu neni veta Specialni balonky', !/Speciální balonky/.test(u.intro) && u.intro.includes('Praskej všechno'));
-  check('uvod bum: prehled ma 11 specialnich balonku s popisem', u.rows.length === 11 && u.rows.every(r => r.text.length >= 15));
+  check('uvod bum: prehled ma 13 specialnich balonku s popisem', u.rows.length === 13 && u.rows.every(r => r.text.length >= 15));
   check('uvod bum: kazdy radek ma nakreslenou ikonu balonku', u.rows.every(r => r.n > 300));
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   let minD = 1e9; for (let i = 0; i < u.rows.length; i++) for (let j = i + 1; j < u.rows.length; j++) minD = Math.min(minD, dist(u.rows[i].col, u.rows[j].col));
@@ -663,7 +663,7 @@ async function bumUvod() {
     const c = r.querySelector('canvas').getBoundingClientRect(), t = r.querySelector('span').getBoundingClientRect(), card = $('card').getBoundingClientRect();
     return { left: c.right <= t.left + 1 && c.left >= card.left, sameRow: Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 40, size: c.width >= 30 && c.height >= 38 };
   }));
-  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 11 && lay.every(l => l.left));
+  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 13 && lay.every(l => l.left));
   check('uvod bum: ikona je ve stejne vysce jako jeji text', lay.every(l => l.sameRow));
   check('uvod bum: ikona ma velikost aspon 30 x 38', lay.every(l => l.size));
   // na úzkém telefonu je tlačítko Hrát vidět hned (bez rolování) a stojí nad přehledem
@@ -930,14 +930,14 @@ async function bumStridani() {
     const K = SPECIAL_KINDS.length; let bags = 0, okBags = 0; for (let k = 0; k + K <= seq.length; k += K) { bags++; if (new Set(seq.slice(k, k + K)).size === K) okBags++; }
     // skutecne spawnovani pres spawnFree
     balloons = []; freeSince = 0; nextSpecial = 10; const real = [];
-    const flagKind = b => b.bm ? 'bomb' : b.jk ? 'pink' : b.zp ? 'bolt' : b.sk ? 'skull' : b.ar ? 'arrow' : b.fr ? 'fire' : b.ch ? 'chestnut' : b.mg ? 'magnet' : b.fz ? 'freeze' : b.wd ? 'wind' : b.rk ? 'rocket' : null;
+    const flagKind = b => b.bm ? 'bomb' : b.jk ? 'pink' : b.zp ? 'bolt' : b.sk ? 'skull' : b.ar ? 'arrow' : b.fr ? 'fire' : b.ch ? 'chestnut' : b.mg ? 'magnet' : b.fz ? 'freeze' : b.wd ? 'wind' : b.rk ? 'rocket' : b.bt ? 'boot' : b.rb ? 'rainbow' : null;
     for (let k = 0; k < 600; k++) { spawnFree(); const s = balloons.find(flagKind); if (s) real.push(flagKind(s)); balloons = []; }
     let dupReal = 0; for (let k = 1; k < real.length; k++) if (real[k] === real[k - 1]) dupReal++;
     return { dup, bags, okBags, K, kinds: new Set(seq).size, real: real.length, dupReal };
   });
   check(`stridani: za 800 vyberu nikdy dva stejne po sobe (${r.dup})`, r.dup === 0);
   check(`stridani: kazdy balicek obsahuje vsech ${r.K} druhu (${r.okBags}/${r.bags})`, r.okBags === r.bags);
-  check('stridani: objevi se vsech 11 druhu', r.kinds === 11 && r.K === 11);
+  check('stridani: objevi se vsech 13 druhu', r.kinds === 13 && r.K === 13);
   check(`stridani: ani pri skutecnem spawnu nejde stejny dvakrat po sobe (${r.real} specialu, ${r.dupReal} shod)`, r.real > 40 && r.dupReal === 0);
   check('stridani: bez chyb v konzoli', errors.length === 0);
   await browser.close();
@@ -1173,6 +1173,99 @@ async function bumRetez() {
   check(`retez: vlna bomby zasahne sipkovy balonek a ten vystreli sipky (${r.arrows})`, r.arrGone && r.arrows === 8);
   check(`retez: bomba v dosahu jine bomby taky vybuchne (${r.twoWaves} vlny)`, r.twoWaves === 2);
   check('retez: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Holínky (nápad syna): limetkový balonek se žlutými holínkami; holínky střídavě kopou, kopnuté balonky odlétají,
+// točí se, srážejí další balonky a prasknou o okraj obrazovky.
+async function bumHolinky() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    spawnT = 1e9; balloons = []; parts = []; boots = []; waves = [];
+    spawnSpecial('boot'); const m = balloons[0]; out.flag = !!m.bt;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); m.x = m.dx = 100; m.y = 100; m.vy = 0; m.sw = 0; draw();
+    const px = cx.getImageData(Math.round((100 - m.rx * .65) * dpr), Math.round((100 + m.ry * .55) * dpr), 1, 1).data; out.col = [px[0], px[1], px[2]];
+    balloons = [];
+    const X = W / 2, Y = H / 2, R = bombRadius();
+    balloons.push(Object.assign(mk({ x: X, y: Y, i: 0 }), { bt: true }));
+    const near = [[X - 70, Y - 40], [X + 80, Y - 30], [X - 60, Y + 70], [X + 70, Y + 60], [X, Y - 100]].map(([x, y], k) => mk({ x, y, i: k + 1 }));
+    const far = mk({ x: X - 1.9 * R, y: 70, i: 6 });
+    balloons.push(...near, far);
+    window.kicks = 0; const ok = bootKickSnd; bootKickSnd = (...a) => { window.kicks++; ok(...a); };
+    const c0 = freeCount; popFree(0);
+    let maxWalk = 0, spin = false; const ox = boots[0].x, oy = boots[0].y;
+    for (let k = 0; k < 64; k++) { await wait(25); if (boots[0] && !boots[0].ghost) maxWalk = Math.max(maxWalk, Math.hypot(boots[0].x - ox, boots[0].y - oy)); spin = spin || near.some(b => balloons.includes(b) && Math.abs(b.rot || 0) > .3); }
+    out.walk = maxWalk; out.spin = spin;
+    out.flying = near.filter(b => balloons.includes(b) && b.kicked).length + near.filter(b => !balloons.includes(b)).length;
+    await wait(2600);
+    out.nearGone = near.every(b => !balloons.includes(b)); out.farStays = balloons.includes(far);
+    out.gained = freeCount - c0; out.kicks = window.kicks; out.boots = boots.length; out.held = balloons.some(b => b.held || b.kicked);
+    // kopnuty balonek srazi balonek v ceste (kuzelky)
+    balloons = []; boots = [];
+    const a = mk({ x: 80, y: Y, i: 1 }), t = mk({ x: 220, y: Y, i: 2 }); balloons.push(a, t);
+    bootLaunch(a, 1, 0); await wait(400);
+    out.domino = !balloons.includes(t);
+    return out;
+  }, MK);
+  check('holinky: balonek ma priznak bt', r.flag);
+  check(`holinky: balonek je svitive limetkovy (${r.col})`, r.col[1] > 170 && r.col[0] > 120 && r.col[0] < r.col[1] && r.col[2] < 90);
+  check(`holinky: holinky kopou nekolikrat (${r.kicks} >= 3)`, r.kicks >= 3);
+  check(`holinky: holinky dojdou k balonkum, nestoji uprostred (ušly az ${Math.round(r.walk)} px)`, r.walk > 40);
+  check(`holinky: balonky v okoli jsou rozkopane a letí pryc (${r.flying}/5)`, r.flying >= 4);
+  check('holinky: kopnute balonky se toci', r.spin);
+  check('holinky: vsechny rozkopane prasknou, vzdaleny zustane', r.nearGone && r.farStays && r.gained === 6);
+  check('holinky: kopnuty balonek srazi balonek v ceste', r.domino);
+  check('holinky: na konci holinky zmizi a nic nedrzi', r.boots === 0 && !r.held);
+  check('holinky: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Duha (nápad syna): bílý balonek s duhou; nad místem prasknutí se nakreslí duhový oblouk a praskne všechno, čeho se dotkne.
+async function bumDuha() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), out = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+    spawnT = 1e9; balloons = []; parts = []; rainbows = [];
+    spawnSpecial('rainbow'); const m = balloons[0]; out.flag = !!m.rb;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); m.x = m.dx = 100; m.y = 100; m.vy = 0; m.sw = 0; draw();
+    const px = cx.getImageData(Math.round((100 - m.rx * .75) * dpr), Math.round((100 - m.ry * .1) * dpr), 1, 1).data; out.col = [px[0], px[1], px[2]];
+    balloons = [];
+    balloons.push(Object.assign(mk({ x: W / 2, y: H * .6, i: 0 }), { rb: true }));
+    window.rs = 0; const orr = rainbowSnd; rainbowSnd = (...a) => { window.rs++; orr(...a); };
+    popFree(0);
+    const A = rainbows[0]; out.one = rainbows.length === 1; out.snd = window.rs;
+    const at = an => ({ x: A.x + Math.cos(an) * A.R, y: A.y + Math.sin(an) * A.R });
+    const left = mk(Object.assign(at(Math.PI * 1.1), { i: 1 })), top = mk(Object.assign(at(Math.PI * 1.5), { i: 2 })), right = mk(Object.assign(at(Math.PI * 1.9), { i: 3 }));
+    const inside = mk({ x: A.x, y: A.y - A.R * .35, i: 4 }), outside = mk({ x: A.x, y: A.y - A.R - A.band * 3 - 40, i: 5 });
+    balloons.push(left, top, right, inside, outside);
+    await wait(250);
+    out.early = { left: !balloons.includes(left), right: balloons.includes(right) };
+    await wait(900);
+    out.all = !balloons.includes(top) && !balloons.includes(right);
+    out.safe = balloons.includes(inside) && balloons.includes(outside);
+    // balonek, ktery do duhy vleti, dokud sviti, taky praskne
+    const late = Object.assign(mk({ x: A.x + Math.cos(Math.PI * 1.3) * A.R, y: A.y + Math.sin(Math.PI * 1.3) * A.R + A.band * 2 + 60, i: 6 }), { vy: 250 });
+    balloons.push(late); await wait(600);
+    out.late = !balloons.includes(late);
+    await wait(1350);
+    out.stillOn = rainbows.length === 1;
+    await wait(1800);
+    out.gone = rainbows.length === 0;
+    return out;
+  }, MK);
+  check('duha: balonek ma priznak rb', r.flag);
+  check(`duha: balonek je bily (${r.col})`, r.col.every(v => v > 225));
+  check('duha: po prasknuti vznikne jedna duha a zazni kouzelny zvuk', r.one && r.snd === 1);
+  check('duha: duha se kresli postupne od jednoho konce (levy konec uz praskl, pravy jeste ne)', r.early.left && r.early.right);
+  check('duha: nakonec praskne vse, ceho se duha dotkne', r.all);
+  check('duha: balonek pod obloukem i nad nim zustane', r.safe);
+  check('duha: praskne i balonek, ktery do duhy vleti, dokud sviti', r.late);
+  check('duha: sviti dele (porad je videt i po 3,1 s)', r.stillOn);
+  check('duha: po chvili duha zmizi', r.gone);
+  check('duha: bez chyb v konzoli', errors.length === 0);
   await browser.close();
 }
 
@@ -1455,6 +1548,8 @@ async function bumZvukEfektu() {
 }
 
 (async () => {
+  await bumHolinky();
+  await bumDuha();
   await foukaniKuratko();
   await foukaniKastan();
   await bumRetez();
