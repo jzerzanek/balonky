@@ -157,7 +157,7 @@ body.free #fbest{display:block}
   </div></div>
 </div>
 <script>
-const VERSION='1.9.0'; // při každé změně hry zvyš (řídí i cache v sw.js)
+const VERSION='1.9.1'; // při každé změně hry zvyš (řídí i cache v sw.js)
 const COLORS=[
   {n:'červené',c:'#e63946'},{n:'modré',c:'#2a7fff'},{n:'žluté',c:'#ffc107'},
   {n:'zelené',c:'#2ecc71'},{n:'oranžové',c:'#ff8a1f'},{n:'fialové',c:'#9b5de5'},{n:'hnědé',c:'#8b5a2b'},{n:'šedé',c:'#8e8e93'}
@@ -814,7 +814,7 @@ function bootKickSnd(){
 }
 // Duha (nápad syna): nad místem prasknutí se plynule (zleva doprava) nakreslí duhový oblouk ze sedmi proužků se zaoblenými
 // konci; dokud svítí, praskne každý balonek, kterého se dotkne (i ten, který do něj vletí). Pak se třpytí a pomalu zmizí.
-const RB_COLS=['#e63946','#ff8a1f','#ffd21f','#2ecc71','#2a9dff','#3a49d6','#9b5de5'],RB_T={draw:.8,hold:2.5,fade:.6};
+const RB_COLS=['#e63946','#ff8a1f','#ffd21f','#2ecc71','#2a9dff','#3a49d6','#9b5de5'],RB_T={draw:.8,hold:3,fade:.6};
 function rainbowStart(b){
   const R=Math.min(W*.38,H*.42),band=R*.3;
   const x=Math.max(R+band/2+8,Math.min(W-R-band/2-8,b.dx)),y=Math.max(R+band/2+70,Math.min(H-40,b.y+R*.15));
@@ -2734,6 +2734,8 @@ $('home').addEventListener('click',()=>{
 
 
 cv.addEventListener('pointerdown',e=>{
+  // Ve Foukání se balonek jen nafukuje pumpičkou; klepnutím na něj se prasknout nedá.
+  if(mode==='inflate')return;
   if(state!=='play'||pauseT>0)return;
   const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
   const k=hitBalloon(px,py);if(k<0)return;

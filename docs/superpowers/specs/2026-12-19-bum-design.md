@@ -92,6 +92,8 @@ Konce kaštan a kuřátko vyšly ve verzi 1.8.0.
 
 **Holínky (nápad syna; limetkový `#a6d608`, uvnitř dvě žluté holínky).** Na místě prasknutí se objeví žluté holínky a poskočí. Pak cupitají (střídavě zvedají holínky, natočené směrem chůze) k nejbližšímu balonku v okolí místa prasknutí (dosah ~1,15× bomba), kopnou ho pryč ve směru chůze (tupé gumové „bum", `bootKickSnd`) a jdou k dalšímu; nejvýš pětkrát, pak zmizí. Kopnutý balonek letí rychle, točí se, praskne každý balonek, do kterého vrazí (kuželky), a sám praskne o okraj obrazovky. Vše se počítá.
 
-**Duha (nápad syna; bílý balonek s šedým obrysem, uvnitř duha s obláčky).** Nad místem prasknutí se během ~0,8 s zleva doprava nakreslí duhový oblouk ze sedmi proužků se zaoblenými konci přes většinu šířky obrazovky (kouzelný zvuk `rainbowSnd`). Dokud svítí (~2,5 s), praskne každý balonek, kterého se dotkne, i ten, který do něj vletí; balonky pod obloukem a nad ním zůstanou. Pak se třpytí a během ~0,6 s zmizí.
+**Duha (nápad syna; bílý balonek s šedým obrysem, uvnitř duha s obláčky).** Nad místem prasknutí se během ~0,8 s zleva doprava nakreslí duhový oblouk ze sedmi proužků se zaoblenými konci přes většinu šířky obrazovky (kouzelný zvuk `rainbowSnd`). Dokud svítí (~3 s), praskne každý balonek, kterého se dotkne, i ten, který do něj vletí; balonky pod obloukem a nad ním zůstanou. Pak se třpytí a během ~0,6 s zmizí.
 
-Holínky a duha vyšly ve verzi 1.9.0.
+Holínky a duha vyšly ve verzi 1.9.0; delší duha (3 s) a oprava Foukání ve verzi 1.9.1.
+
+**Oprava Foukání:** klepnutí na nafukovaný balonek ho už neprasknou (dřív se po Hrát chovalo jako Praskání); balonek se jen nafukuje pumpičkou.
