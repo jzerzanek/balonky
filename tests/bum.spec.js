@@ -565,8 +565,8 @@ async function ostatniRezimy() {
 
 async function verzeAUzkyTelefon() {
   const { browser, page, errors } = await launch();
-  check('verze: VERSION je 1.9.0', await page.evaluate(() => VERSION) === '1.9.0');
-  check('verze: v menu je napsano verze 1.9.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.9.0');
+  check('verze: VERSION je 1.9.1', await page.evaluate(() => VERSION) === '1.9.1');
+  check('verze: v menu je napsano verze 1.9.1', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.9.1');
   await page.setViewportSize({ width: 360, height: 640 });
   await page.waitForTimeout(300);
   const fit = await page.evaluate(() => {
@@ -1053,6 +1053,23 @@ async function foukaniKastan() {
   await browser.close();
 }
 
+// Ve Foukání se balonek nedá prasknout klepnutím na něj (jen nafouknout pumpičkou).
+async function foukaniBezKlepnuti() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mInf'); await page.waitForTimeout(200); await page.click('#go'); await page.waitForTimeout(300);
+  for (let k = 0; k < 4; k++) { await page.click('#pump'); await page.waitForTimeout(80); }
+  const before = await page.evaluate(() => ({ size: inf.size, count: inf.count, n: balloons.length }));
+  const r = await page.evaluate(() => {
+    const b = inf.b, rc = cv.getBoundingClientRect();
+    for (let k = 0; k < 3; k++) cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + b.dx, clientY: rc.top + b.y, bubbles: true }));
+    return { still: balloons.includes(b) && inf.b === b, size: inf.size, count: inf.count, parts: parts.length, txt: texts.length };
+  });
+  check('foukani: klepnuti na nafukovany balonek ho neprascne', before.n === 1 && r.still);
+  check('foukani: klepnuti nezmeni velikost ani pocitadlo', r.size === before.size && r.count === before.count && r.txt === 0);
+  check('foukani bez klepnuti: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
 // Konec Foukání „kuřátko": balonek (ve svém tvaru) zbělá do vajíčka, ťuká a praská, vrchní skořápka odletí
 // a vykoukne žluté kuřátko, které zapípá a mává křidélky.
 async function foukaniKuratko() {
@@ -1250,7 +1267,7 @@ async function bumDuha() {
     const late = Object.assign(mk({ x: A.x + Math.cos(Math.PI * 1.3) * A.R, y: A.y + Math.sin(Math.PI * 1.3) * A.R + A.band * 2 + 60, i: 6 }), { vy: 250 });
     balloons.push(late); await wait(600);
     out.late = !balloons.includes(late);
-    await wait(1350);
+    await wait(2250);
     out.stillOn = rainbows.length === 1;
     await wait(1800);
     out.gone = rainbows.length === 0;
@@ -1263,7 +1280,7 @@ async function bumDuha() {
   check('duha: nakonec praskne vse, ceho se duha dotkne', r.all);
   check('duha: balonek pod obloukem i nad nim zustane', r.safe);
   check('duha: praskne i balonek, ktery do duhy vleti, dokud sviti', r.late);
-  check('duha: sviti dele (porad je videt i po 3,1 s)', r.stillOn);
+  check('duha: sviti dele (porad je videt i po 4 s)', r.stillOn);
   check('duha: po chvili duha zmizi', r.gone);
   check('duha: bez chyb v konzoli', errors.length === 0);
   await browser.close();
@@ -1548,6 +1565,7 @@ async function bumZvukEfektu() {
 }
 
 (async () => {
+  await foukaniBezKlepnuti();
   await bumHolinky();
   await bumDuha();
   await foukaniKuratko();
