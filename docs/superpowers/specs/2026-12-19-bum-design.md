@@ -89,3 +89,9 @@ Přesné barvy a animace efektů, zvuk „zap“ a konkrétní umístění poč�
 **Konec Foukání „kuřátko" (`chick`, základní, ~4 s).** Balonek si zachová tvar, zbělá do barvy vajíčka (s jemným béžovým obrysem), třikrát ťukne a zatřese se (`knockSnd`), napříč se od středu rozběhne nepravidelná klikatá prasklina. Pak vrchní skořápka (část tvaru nad prasklinou) odletí s otáčením a ze spodní půlky vykoukne žluté kuřátko s chocholkou, očima, tvářičkami a oranžovým zobáčkem; poskakuje, mává křidélky a čtyřikrát zapípá (`chirpSnd`: dvakrát rychle klesající vysoký tón jako opravdové kuřátko, dost hlasitě i pro telefonní reproduktor; první pípnutí hned po vykouknutí; zobáček se při tom otevře). Na konci kuřátko i skořápka zmizí.
 
 Konce kaštan a kuřátko vyšly ve verzi 1.8.0.
+
+**Holínky (nápad syna; limetkový `#a6d608`, uvnitř dvě žluté holínky).** Na místě prasknutí se objeví žluté holínky a poskočí. Pak cupitají (střídavě zvedají holínky, natočené směrem chůze) k nejbližšímu balonku v okolí místa prasknutí (dosah ~1,15× bomba), kopnou ho pryč ve směru chůze (tupé gumové „bum", `bootKickSnd`) a jdou k dalšímu; nejvýš pětkrát, pak zmizí. Kopnutý balonek letí rychle, točí se, praskne každý balonek, do kterého vrazí (kuželky), a sám praskne o okraj obrazovky. Vše se počítá.
+
+**Duha (nápad syna; bílý balonek s šedým obrysem, uvnitř duha s obláčky).** Nad místem prasknutí se během ~0,8 s zleva doprava nakreslí duhový oblouk ze sedmi proužků se zaoblenými konci přes většinu šířky obrazovky (kouzelný zvuk `rainbowSnd`). Dokud svítí (~2,5 s), praskne každý balonek, kterého se dotkne, i ten, který do něj vletí; balonky pod obloukem a nad ním zůstanou. Pak se třpytí a během ~0,6 s zmizí.
+
+Holínky a duha vyšly ve verzi 1.9.0.
