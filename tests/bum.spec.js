@@ -175,7 +175,7 @@ async function bumSpecialy() {
   await page.waitForTimeout(150);
   await page.evaluate(() => { spawnT = 1e9; balloons = []; });
   check('specialy: spawnSpecial existuje', await page.evaluate(() => typeof spawnSpecial === 'function' && typeof specialOnScreen === 'function'));
-  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch', magnet: 'mg', freeze: 'fz', wind: 'wd', rocket: 'rk', boot: 'bt', rainbow: 'rb' };
+  const flags = { bomb: 'bm', pink: 'jk', bolt: 'zp', skull: 'sk', arrow: 'ar', fire: 'fr', chestnut: 'ch', magnet: 'mg', freeze: 'fz', wind: 'wd', rocket: 'rk', boot: 'bt', rainbow: 'rb', octopus: 'oc' };
   for (const kind of Object.keys(flags)) {
     const r = await page.evaluate(([kind, flag]) => {
       balloons = []; spawnSpecial(kind);
@@ -190,24 +190,24 @@ async function bumSpecialy() {
     const kinds = new Set();
     for (let k = 0; k < 1000; k++) {
       spawnFree();
-      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); if (b.mg) kinds.add('mg'); if (b.fz) kinds.add('fz'); if (b.wd) kinds.add('wd'); if (b.rk) kinds.add('rk'); if (b.bt) kinds.add('bt'); if (b.rb) kinds.add('rb'); });
+      balloons.forEach(b => { if (b.bm) kinds.add('bm'); if (b.jk) kinds.add('jk'); if (b.zp) kinds.add('zp'); if (b.sk) kinds.add('sk'); if (b.ar) kinds.add('ar'); if (b.fr) kinds.add('fr'); if (b.ch) kinds.add('ch'); if (b.mg) kinds.add('mg'); if (b.fz) kinds.add('fz'); if (b.wd) kinds.add('wd'); if (b.rk) kinds.add('rk'); if (b.bt) kinds.add('bt'); if (b.rb) kinds.add('rb'); if (b.oc) kinds.add('oc'); });
       balloons = [];
     }
     return { n: freeSpecials, kinds: kinds.size };
   });
   check('specialy: za 1000 balonku je 71 az 100 specialnich (interval 10 az 14)', interval.n >= 71 && interval.n <= 100);
-  check('specialy: objevi se vsech 13 druhu', interval.kinds === 13);
+  check('specialy: objevi se vsech 14 druhu', interval.kinds === 14);
 
   const never = await page.evaluate(() => {
     balloons = []; freeSince = 0; nextSpecial = 10; let max = 0;
-    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch || b.mg || b.fz || b.wd || b.rk || b.bt || b.rb).length); }
+    for (let k = 0; k < 200; k++) { spawnFree(); max = Math.max(max, balloons.filter(b => b.bm || b.jk || b.zp || b.sk || b.ar || b.fr || b.ch || b.mg || b.fz || b.wd || b.rk || b.bt || b.rb || b.oc).length); }
     return max;
   });
   check('specialy: nikdy dva specialni najednou', never <= 1);
 
   // vykreslení všech čtyř bez chyby
   await page.evaluate(() => {
-    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut', 'magnet', 'freeze', 'wind', 'rocket', 'boot', 'rainbow'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 20 + n * 30; b.y = 300; b.vy = 0; });
+    balloons = []; ['bomb', 'pink', 'bolt', 'skull', 'arrow', 'fire', 'chestnut', 'magnet', 'freeze', 'wind', 'rocket', 'boot', 'rainbow', 'octopus'].forEach((k, n) => { spawnSpecial(k); const b = balloons[n]; b.x = 18 + n * 28; b.y = 300; b.vy = 0; });
   });
   await page.waitForTimeout(300);
   check('specialy: vykresleni vsech deviti bez chyby', errors.length === 0);
@@ -565,8 +565,8 @@ async function ostatniRezimy() {
 
 async function verzeAUzkyTelefon() {
   const { browser, page, errors } = await launch();
-  check('verze: VERSION je 1.9.1', await page.evaluate(() => VERSION) === '1.9.1');
-  check('verze: v menu je napsano verze 1.9.1', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.9.1');
+  check('verze: VERSION je 1.10.0', await page.evaluate(() => VERSION) === '1.10.0');
+  check('verze: v menu je napsano verze 1.10.0', (await page.evaluate(() => $('ver').textContent)) === 'verze 1.10.0');
   await page.setViewportSize({ width: 360, height: 640 });
   await page.waitForTimeout(300);
   const fit = await page.evaluate(() => {
@@ -653,7 +653,7 @@ async function bumUvod() {
   check('uvod bum: vysvetleni je napsano (aspon 40 znaku)', u.intro.length >= 40);
   check('uvod bum: tlacitko Hrat', u.go === 'Hrát');
   check('uvod bum: v uvodu neni veta Specialni balonky', !/Speciální balonky/.test(u.intro) && u.intro.includes('Praskej všechno'));
-  check('uvod bum: prehled ma 13 specialnich balonku s popisem', u.rows.length === 13 && u.rows.every(r => r.text.length >= 15));
+  check('uvod bum: prehled ma 14 specialnich balonku s popisem', u.rows.length === 14 && u.rows.every(r => r.text.length >= 15));
   check('uvod bum: kazdy radek ma nakreslenou ikonu balonku', u.rows.every(r => r.n > 300));
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   let minD = 1e9; for (let i = 0; i < u.rows.length; i++) for (let j = i + 1; j < u.rows.length; j++) minD = Math.min(minD, dist(u.rows[i].col, u.rows[j].col));
@@ -663,7 +663,7 @@ async function bumUvod() {
     const c = r.querySelector('canvas').getBoundingClientRect(), t = r.querySelector('span').getBoundingClientRect(), card = $('card').getBoundingClientRect();
     return { left: c.right <= t.left + 1 && c.left >= card.left, sameRow: Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 40, size: c.width >= 30 && c.height >= 38 };
   }));
-  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 13 && lay.every(l => l.left));
+  check('uvod bum: ikony jsou vlevo vedle sveho textu uvnitr karty (ne v rohu)', lay.length === 14 && lay.every(l => l.left));
   check('uvod bum: ikona je ve stejne vysce jako jeji text', lay.every(l => l.sameRow));
   check('uvod bum: ikona ma velikost aspon 30 x 38', lay.every(l => l.size));
   // na úzkém telefonu je tlačítko Hrát vidět hned (bez rolování) a stojí nad přehledem
@@ -930,14 +930,14 @@ async function bumStridani() {
     const K = SPECIAL_KINDS.length; let bags = 0, okBags = 0; for (let k = 0; k + K <= seq.length; k += K) { bags++; if (new Set(seq.slice(k, k + K)).size === K) okBags++; }
     // skutecne spawnovani pres spawnFree
     balloons = []; freeSince = 0; nextSpecial = 10; const real = [];
-    const flagKind = b => b.bm ? 'bomb' : b.jk ? 'pink' : b.zp ? 'bolt' : b.sk ? 'skull' : b.ar ? 'arrow' : b.fr ? 'fire' : b.ch ? 'chestnut' : b.mg ? 'magnet' : b.fz ? 'freeze' : b.wd ? 'wind' : b.rk ? 'rocket' : b.bt ? 'boot' : b.rb ? 'rainbow' : null;
+    const flagKind = b => b.bm ? 'bomb' : b.jk ? 'pink' : b.zp ? 'bolt' : b.sk ? 'skull' : b.ar ? 'arrow' : b.fr ? 'fire' : b.ch ? 'chestnut' : b.mg ? 'magnet' : b.fz ? 'freeze' : b.wd ? 'wind' : b.rk ? 'rocket' : b.bt ? 'boot' : b.rb ? 'rainbow' : b.oc ? 'octopus' : null;
     for (let k = 0; k < 600; k++) { spawnFree(); const s = balloons.find(flagKind); if (s) real.push(flagKind(s)); balloons = []; }
     let dupReal = 0; for (let k = 1; k < real.length; k++) if (real[k] === real[k - 1]) dupReal++;
     return { dup, bags, okBags, K, kinds: new Set(seq).size, real: real.length, dupReal };
   });
   check(`stridani: za 800 vyberu nikdy dva stejne po sobe (${r.dup})`, r.dup === 0);
   check(`stridani: kazdy balicek obsahuje vsech ${r.K} druhu (${r.okBags}/${r.bags})`, r.okBags === r.bags);
-  check('stridani: objevi se vsech 13 druhu', r.kinds === 13 && r.K === 13);
+  check('stridani: objevi se vsech 14 druhu', r.kinds === 14 && r.K === 14);
   check(`stridani: ani pri skutecnem spawnu nejde stejny dvakrat po sobe (${r.real} specialu, ${r.dupReal} shod)`, r.real > 40 && r.dupReal === 0);
   check('stridani: bez chyb v konzoli', errors.length === 0);
   await browser.close();
@@ -1190,6 +1190,417 @@ async function bumRetez() {
   check(`retez: vlna bomby zasahne sipkovy balonek a ten vystreli sipky (${r.arrows})`, r.arrGone && r.arrows === 8);
   check(`retez: bomba v dosahu jine bomby taky vybuchne (${r.twoWaves} vlny)`, r.twoWaves === 2);
   check('retez: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Bum pro dva: v úvodu Bumu je pod Hrát tlačítko se dvěma postavičkami. Létají jen červené a modré balonky (a speciály),
+// každé prasknutí se připíše majiteli barvy, kdo má první 50, vyhrává: vítězný balonek s korunkou, fanfára a tlačítko Znovu.
+async function bumDvaHraci() {
+  const { browser, page, errors } = await launch();
+  await page.evaluate(() => localStorage.setItem('balonky-bestFree', '30'));
+  await page.reload(); await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.click('#mFree'); await page.waitForTimeout(300);
+  const a = await page.evaluate(() => {
+    const g = $('go').getBoundingClientRect(), d = $('go2').getBoundingClientRect(), l = $('legend').getBoundingClientRect(), st = getComputedStyle($('go2'));
+    return { vis: st.display !== 'none' && d.height > 30, svg: !!$('go2').querySelector('svg'), below: d.top >= g.bottom - 1 && d.bottom <= l.top + 1, inView: d.bottom <= innerHeight, label: $('go2').getAttribute('aria-label') };
+  });
+  check('dva hraci: v uvodu Bumu je pod Hrat tlacitko se dvema postavickami', a.vis && a.svg && a.below && a.inView && /dva/i.test(a.label || ''));
+  await page.click('#go2'); await page.waitForTimeout(250);
+  const b = await page.evaluate(() => {
+    const vis = id => getComputedStyle($(id)).display !== 'none';
+    return { duo, mode, state, overlay: $('overlay').classList.contains('hide'), r: vis('dR'), bl: vis('dB'), fc: vis('fcount'), fb: vis('fbest'), tr: $('dR').textContent, tb: $('dB').textContent };
+  });
+  check('dva hraci: tlacitko spusti hru pro dva', b.duo === true && b.mode === 'free' && b.state === 'play' && b.overlay);
+  check(`dva hraci: nahore jsou dve pocitadla (${b.tr} / ${b.tb}), bez pocitadla a rekordu Bumu`, b.r && b.bl && !b.fc && !b.fb && b.tr.includes('0') && b.tb.includes('0'));
+  const c = await page.evaluate(() => { spawnT = 1e9; const cols = new Set(); for (let k = 0; k < 400; k++) { balloons = []; spawnFree(); balloons.filter(o => !isSpecial(o)).forEach(o => cols.add(o.i)); } balloons = []; return { got: [...cols].sort().join(','), want: duoCols.slice().sort().join(',') }; });
+  check(`dva hraci: letaji jen balonky dvou barev hracu (barvy ${c.got})`, c.got === c.want);
+  const bal = await page.evaluate(() => {
+    spawnT = 1e9; freeSince = 0; nextSpecial = 1e9; const keepN = duoNext; duoNext = [1e9, 1e9]; balloons = []; duoColBag = [];
+    const cnt = [0, 0]; let maxDiff = 0, same = 0, last = -1;
+    for (let k = 0; k < 400; k++) { const n = balloons.length; spawnFree(); const c = duoCols.indexOf(balloons[n].i); cnt[c]++; maxDiff = Math.max(maxDiff, Math.abs(cnt[0] - cnt[1])); if (c === last) same++; last = c; }
+    balloons = []; duoNext = keepN; return { cnt, maxDiff, same };
+  });
+  check(`dva hraci: obe barvy chodi rovnomerne (${bal.cnt.join(':')}, nejvetsi rozdil ${bal.maxDiff})`, bal.maxDiff <= 2 && Math.abs(bal.cnt[0] - bal.cnt[1]) <= 2);
+  check(`dva hraci: poradi barev je porad nahodne, ne jen stridani (${bal.same}x stejna po sobe)`, bal.same > 40);
+  const pr = await page.evaluate(() => {
+    const seen = new Set(); let bad = 0; const BAD = ['0,4', '4,6', '0,6', '2,4'];
+    for (let k = 0; k < 300; k++) { const p = duoPick(); if (p[0] === p[1] || p.includes(7) || BAD.includes(p.slice().sort().join(','))) bad++; seen.add(p.slice().sort().join(',')); }
+    const dot = getComputedStyle($('dR').querySelector('.dot')).backgroundColor, col = COLORS[duoCols[0]].c, h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)).join(', ');
+    return { pairs: seen.size, bad, hud: dot === 'rgb(' + h(col) + ')' };
+  });
+  check(`dva hraci: dvojice barev se losuje (${pr.pairs} ruznych dvojic), vzdy dobre rozlisitelna`, pr.pairs >= 6 && pr.bad === 0);
+  check('dva hraci: pocitadlo ukazuje barvu hrace', pr.hud);
+  const d = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), rc = cv.getBoundingClientRect();
+    const tap = o => cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + o.dx, clientY: rc.top + o.y, bubbles: true }));
+    const A = duoCols[0], B = duoCols[1];
+    balloons = []; const r1 = mk({ x: 80, y: 300, i: A }), b1 = mk({ x: 250, y: 300, i: B }); balloons.push(r1, b1);
+    tap(r1); tap(b1);
+    const s1 = duoScore.slice();
+    balloons = [];
+    balloons.push(Object.assign(mk({ x: 180, y: 320, i: 0 }), { bm: true }), mk({ x: 120, y: 320, i: A }), mk({ x: 240, y: 330, i: A }), mk({ x: 180, y: 260, i: B }));
+    tap(balloons[0]); await wait(900);
+    return { s1, s2: duoScore.slice(), free: freeCount, best: localStorage.getItem('balonky-bestFree') };
+  }, MK);
+  check(`dva hraci: prasknuti balonku barvy hrace da bod tomu hraci (${d.s1})`, d.s1[0] === 1 && d.s1[1] === 1);
+  check(`dva hraci: co znici specialni balonek, pripise se podle barev (${d.s2})`, d.s2[0] === 3 && d.s2[1] === 2);
+  check('dva hraci: rekord Bumu se nemeni', d.free === 0 && d.best === '30');
+  const e = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), rc = cv.getBoundingClientRect();
+    window.fan = 0; const oc = congrats; congrats = (...x) => { window.fan++; oc(...x); };
+    duoScore = [49, 12]; duoHud(); balloons = [];
+    const r1 = mk({ x: 100, y: 300, i: duoCols[0] }), other = mk({ x: 260, y: 200, i: duoCols[1] }); balloons.push(r1, other);
+    cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + r1.dx, clientY: rc.top + r1.y, bubbles: true }));
+    const out = { state, winner: duoWinner, fan: window.fan, big: duoWinB && duoWinB.i === duoCols[0] && duoWinB.r > 50, cleared: !balloons.includes(other) };
+    cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + 260, clientY: rc.top + 200, bubbles: true }));
+    out.frozen = duoScore[1] === 12;
+    await wait(400); out.rising = duoWinB.y < H; await wait(2800);
+    out.card = !$('overlay').classList.contains('hide'); out.title = $('ot').textContent; out.msg = $('om').textContent; out.go = $('go').textContent.trim(); out.go2 = getComputedStyle($('go2')).display;
+    return out;
+  }, MK);
+  check('dva hraci: kdo prvni dosahne 50, vyhraje (hra skonci)', e.state === 'over' && e.winner === 0);
+  check('dva hraci: zazni fanfara a objevi se velky vitezny balonek barvy viteze', e.fan >= 1 && e.big && e.rising);
+  check('dva hraci: ostatni balonky zmizi a po konci se uz nic nepocita', e.cleared && e.frozen);
+  check(`dva hraci: pak se ukaze vysledek (${e.title} | ${e.msg}) a tlacitko Znovu`, e.card && /Vyhrál/.test(e.title) && e.msg.includes('50') && e.msg.includes('12') && e.go === 'Znovu' && e.go2 === 'none');
+  await page.click('#go'); await page.waitForTimeout(250);
+  check('dva hraci: Znovu spusti novou hru pro dva od nuly', await page.evaluate(() => duo && state === 'play' && duoScore[0] === 0 && duoScore[1] === 0 && $('overlay').classList.contains('hide') && !duoWinB));
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.click('#mFree'); await page.waitForTimeout(300); await page.click('#go'); await page.waitForTimeout(200);
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.evaluate(() => openSettings()); await page.waitForTimeout(150);
+  const g = await page.evaluate(() => ({ opts: [...document.querySelectorAll('#duoGoal button')].map(b => b.textContent.trim()).join(','), on: (document.querySelector('#duoGoal button.on') || {}).textContent, fit: $('settings').querySelector('.box').getBoundingClientRect().bottom <= innerHeight }));
+  check(`nastaveni: hra pro dva do ${g.opts}, vychozi ${g.on}`, g.opts === '20,30,50,100' && g.on === '50');
+  check('nastaveni: s volbou cile se Nastaveni porad vejde na telefon', g.fit);
+  await page.click('#duoGoal button:has-text("20")');
+  check('nastaveni: zvoleny cil se ulozi', await page.evaluate(() => localStorage.getItem('balonky-duoGoal') === '20' && document.querySelector('#duoGoal button.on').textContent.trim() === '20'));
+  await page.click('#setBack'); await page.waitForTimeout(150); await page.click('#mFree'); await page.waitForTimeout(300); await page.click('#go2'); await page.waitForTimeout(200);
+  check('nastaveni: hra pro dva pak konci pri 20', await page.evaluate(() => { duoScore = [19, 3]; duoAdd(0); return state === 'over' && duoWinner === 0; }));
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.click('#mFree'); await page.waitForTimeout(300); await page.click('#go'); await page.waitForTimeout(200);
+  check('dva hraci: obycejne Hrat dal spousti Bum pro jednoho', await page.evaluate(() => !duo && getComputedStyle($('fcount')).display !== 'none' && getComputedStyle($('dR')).display === 'none'));
+  check('dva hraci: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Trojzubec (hra pro dva): po každých 10–12 bodech hráče vyletí balonek jeho barvy s trojzubcem; po prasknutí z něj
+// vyšlehnou blesky v jeho barvě ke všem balonkům stejné barvy a prasknou je (body dostane majitel barvy).
+async function bumTrojzubec() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go2'); await page.waitForTimeout(200);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    spawnT = 1e9; balloons = [];
+    const A = duoCols[0], B = duoCols[1];
+    // body trojzubec nespousti
+    duoNext = [10, 10]; duoSince = [0, 0];
+    for (let k = 0; k < 20; k++) duoAdd(0);
+    out.noByPoints = !balloons.some(o => o.td);
+    // trojzubec je kazdy 10. balonek barvy, ktery vyleti (prasknuty nebo ne)
+    freeSince = 0; nextSpecial = 1e9; duoNext = [10, 10]; duoSince = [0, 0]; duoBag = [['td'], ['td']]; duoLastK = [null, null];
+    const cnt = {}; cnt[A] = 0; cnt[B] = 0; let first = null;
+    for (let k = 0; k < 80 && !first; k++) { const n = balloons.length; spawnFree(); const o = balloons[n]; if (o.td) first = { c: o.i, before: cnt[o.i] }; else cnt[o.i]++; }
+    out.first = first;
+    const t = balloons.filter(o => o.td);
+    out.after = t.length; out.col = t[0] && (t[0].i === A || t[0].i === B); out.blocks = specialOnScreen();
+    const ci = duoCols.indexOf(t[0].i); out.next = duoNext[ci] >= 10 && duoNext[ci] <= 13;
+    const sample = []; for (let k = 0; k < 300; k++) sample.push(duoNextN()); out.range = Math.min(...sample) === 10 && Math.max(...sample) === 13;
+    const tc = t[0].i, keep = t[0];
+    // vykresleni s obrazkem trojzubce bez chyby
+    keep.x = keep.dx = 120; keep.y = 200; keep.vy = 0; keep.sw = 0;
+    const base = Math.min(44, Math.max(26, W * .075));
+    out.big = keep.r > base * 1.15; out.notHuge = keep.r <= base * 1.3;
+    const save = balloons; balloons = [keep]; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); draw();
+    let gold = 0; for (let k = 0; k < 24; k++) { const an = k / 24 * 6.283, d = cx.getImageData(Math.round((120 + Math.cos(an) * (keep.r + 5)) * dpr), Math.round((200 + Math.sin(an) * (keep.r + 5)) * dpr), 1, 1).data; if (d[3] > 60 && d[0] > 200 && d[1] > 140 && d[2] < 130) gold++; }
+    out.gold = gold; balloons = save;
+    // prasknuti: 3 balonky barvy A, 2 barvy B
+    balloons = [keep];
+    const O = tc === A ? B : A;
+    const as = [[60, 120], [300, 150], [200, 450], [40, 600], [330, 610]].map(([x, y]) => mk({ x, y, i: tc })), bs = [[100, 380], [280, 300]].map(([x, y]) => mk({ x, y, i: O }));
+    keep.x = keep.dx = 180; keep.y = 300; keep.vy = 0;
+    const near = as.slice().sort((a, b) => Math.hypot(a.dx - 180, a.y - 300) - Math.hypot(b.dx - 180, b.y - 300)).slice(0, 3);
+    balloons.push(...as, ...bs);
+    const s0 = duoScore.slice(), own = duoCols.indexOf(tc);
+    const rc = cv.getBoundingClientRect();
+    cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + t[0].dx, clientY: rc.top + t[0].y, bubbles: true }));
+    out.zaps = zaps.length;
+    await wait(700);
+    out.aGone = near.every(o => !balloons.includes(o)) && as.filter(o => !near.includes(o)).every(o => balloons.includes(o)); out.bStay = bs.every(o => balloons.includes(o));
+    out.gainA = duoScore[own] - s0[own]; out.gainB = duoScore[1 - own] - s0[1 - own];
+    await wait(600); out.zapsEnd = zaps.length;
+    return out;
+  }, MK);
+  check('trojzubec: body hrace trojzubec nespousti', r.noByPoints);
+  check(`trojzubec: objevi se jako 10. balonek sve barvy (pred nim ${r.first && r.first.before} balonku te barvy)`, r.first && r.first.before === 9 && r.after === 1 && r.col);
+  check('trojzubec: dalsi trojzubec po 10 az 13 balonku te barvy', r.next && r.range);
+  check('trojzubec: je o kousek vetsi nez nejvetsi bezny balonek, ale ne obrovsky', r.big && r.notHuge);
+  check(`trojzubec: ma kolem sebe zlaty obrys se zari (${r.gold}/24 bodu kolem okraje)`, r.gold >= 16);
+  check('trojzubec: neblokuje bezne specialni balonky', r.blocks === false);
+  check(`trojzubec: z trojzubce vyslehnou blesky (${r.zaps}) k nejvys trem balonkum jeho barvy`, r.zaps === 3);
+  check('trojzubec: prasknou 3 nejblizsi balonky jeho barvy, ostatni a druha barva zustanou', r.aGone && r.bStay);
+  check(`trojzubec: body dostane majitel barvy (+${r.gainA} = 3 balonky + trojzubec, druhy +${r.gainB})`, r.gainA === 4 && r.gainB === 0);
+  check('trojzubec: blesky po chvili zmizi', r.zapsEnd === 0);
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go'); await page.waitForTimeout(200);
+  check('trojzubec: v Bumu pro jednoho se neobjevuje', await page.evaluate(() => { for (let k = 0; k < 40; k++) addFree(1); return !balloons.some(o => o.td); }));
+  check('trojzubec: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Štít (hra pro dva): každý 15.–19. balonek barvy je balonek se štítem; po prasknutí dostanou všechny soupeřovy balonky
+// na obrazovce štít (silová bublina). Balonek se štítem je potřeba klepnout dvakrát: první klepnutí štít roztříští, druhé praskne.
+async function bumStit() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go2'); await page.waitForTimeout(200);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    spawnT = 1e9; balloons = []; freeSince = 0; nextSpecial = 1e9;
+    const A = duoCols[0], B = duoCols[1];
+    duoNext = [10, 10]; duoSince = [0, 0]; duoBag = [['sd'], ['sd']]; duoLastK = [null, null];
+    const cnt = {}; cnt[A] = 0; cnt[B] = 0; let first = null;
+    for (let k = 0; k < 120 && !first; k++) { const n = balloons.length; spawnFree(); const o = balloons[n]; if (o.sd) first = { c: o.i, before: cnt[o.i] }; else cnt[o.i]++; }
+    out.first = first;
+    const sb = balloons.find(o => o.sd); const ci = duoCols.indexOf(sb.i);
+    out.next = duoNext[ci] >= 10 && duoNext[ci] <= 13; out.range = true; duoNext = [1e9, 1e9];
+    out.notBlock = !specialOnScreen();
+    // prasknuti stitu barvy S -> stit dostanou balonky souperovy barvy O
+    const S = sb.i, O = S === A ? A === S ? B : A : A, own = duoCols.indexOf(S), opp = 1 - own, Oc = duoCols[opp];
+    balloons = [sb]; sb.x = sb.dx = 180; sb.y = 330; sb.vy = 0; sb.sw = 0;
+    const mine = [mk({ x: 60, y: 150, i: S }), mk({ x: 300, y: 450, i: S })], theirs = [mk({ x: 80, y: 420, i: Oc }), mk({ x: 290, y: 160, i: Oc }), mk({ x: 190, y: 520, i: Oc })];
+    balloons.push(...mine, ...theirs);
+    window.ss = 0; const os = shieldSnd; shieldSnd = (...x) => { window.ss++; os(...x); };
+    const s0 = duoScore.slice(), rc = cv.getBoundingClientRect();
+    const tap = o => cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + o.dx, clientY: rc.top + o.y, bubbles: true }));
+    tap(sb);
+    await wait(500);
+    out.shielded = theirs.every(o => o.shield) && mine.every(o => !o.shield); out.snd = window.ss; out.ownGain = duoScore[own] - s0[own];
+    // vzhled: kolem balonku se stitem je svetle modra bublina
+    const v = theirs[0]; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); const keep = balloons; balloons = [v]; draw();
+    let blue = 0; for (let k = 0; k < 24; k++) { const an = k / 24 * 6.283, d = cx.getImageData(Math.round((v.dx + Math.cos(an) * v.rx * 1.18) * dpr), Math.round((v.y + Math.sin(an) * v.ry * 1.18) * dpr), 1, 1).data; if (d[3] > 40 && d[2] > 170 && d[2] >= d[0]) blue++; }
+    out.blue = blue; balloons = keep;
+    // dvakrat klepnout: prvni sundá stit, druhy praskne
+    const s1 = duoScore[opp];
+    tap(v); out.after1 = { there: balloons.includes(v), shield: !!v.shield, gain: duoScore[opp] - s1, shards: parts.filter(q => q.tri).length };
+    tap(v); out.after2 = { gone: !balloons.includes(v), gain: duoScore[opp] - s1 };
+    // efekt speciálu praskne balonek se stitem rovnou
+    const w = theirs[1]; popPlain(w); out.effectPops = !balloons.includes(w);
+    return out;
+  }, MK);
+  check(`stit: kdyz na nej v balicku dojde rada, objevi se jako 10. balonek sve barvy (pred nim ${r.first && r.first.before})`, r.first && r.first.before === 9);
+  check('stit: dalsi barevny special po 10 az 13 balonku te barvy', r.next && r.range);
+  check('stit: neblokuje bezne specialni balonky', r.notBlock);
+  check('stit: po prasknuti dostanou stit vsechny souperovy balonky, vlastni ne', r.shielded);
+  check('stit: zazni zvuk stitu a stitovy balonek se pocita majiteli', r.snd === 1 && r.ownGain === 1);
+  check(`stit: kolem balonku je videt svetle modra silova bublina (${r.blue}/24)`, r.blue >= 16);
+  check('stit: prvni klepnuti stit roztristi, balonek zustane a nic se nepocita', r.after1.there && !r.after1.shield && r.after1.gain === 0 && r.after1.shards >= 8);
+  check('stit: druhe klepnuti balonek praskne a da bod', r.after2.gone && r.after2.gain === 1);
+  check('stit: efekt specialniho balonku praskne balonek se stitem rovnou', r.effectPops);
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go'); await page.waitForTimeout(200);
+  check('stit: v Bumu pro jednoho se neobjevuje', await page.evaluate(() => { balloons = []; freeSince = 0; nextSpecial = 1e9; for (let k = 0; k < 200; k++) spawnFree(); return !balloons.some(o => o.sd); }));
+  check('stit: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Fontána a šnek (hra pro dva): fontána (každý 16.–20. balonek barvy) vystříkne 8 menších balonků své barvy;
+// šnek (každý 20.–24.) na 5 s zpomalí balonky své barvy, u počítadla svítí 🐌.
+async function bumFontanaSnek() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go2'); await page.waitForTimeout(200);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    spawnT = 1e9; freeSince = 0; nextSpecial = 1e9;
+    const first = (flag) => { balloons = []; duoNext = [10, 10]; duoSince = [0, 0]; duoBag = [[flag], [flag]]; duoLastK = [null, null]; const cnt = {}; cnt[duoCols[0]] = 0; cnt[duoCols[1]] = 0; for (let k = 0; k < 200; k++) { const n = balloons.length; spawnFree(); const o = balloons[n]; if (o[flag]) return cnt[o.i]; cnt[o.i]++; } return null; };
+    const off = () => { duoNext = [1e9, 1e9]; duoSince = [0, 0]; };
+    out.fnFirst = first('fn'); out.snFirst = first('sn');
+    off();
+    const A = duoCols[0], B = duoCols[1], base = Math.min(44, Math.max(26, W * .075));
+    // fontana
+    balloons = []; const f = tridentBalloon(A); f.td = false; f.fn = true; f.x = f.dx = 180; f.y = 400; f.vy = 0; f.sw = 0; balloons.push(f);
+    const s0 = duoScore.slice(); popFree(0);
+    const kids = balloons.filter(o => o.i === A && !isSpecial(o));
+    out.kids = kids.length; out.small = kids.every(o => o.r < base * .9); out.gain = duoScore[0] - s0[0];
+    const p0 = kids.map(o => [o.dx, o.y]); await wait(350);
+    out.spread = Math.max(...kids.map(o => Math.hypot(o.dx - 180, o.y - 400)));
+    out.kidsPop = (() => { const n0 = duoScore[0]; popPlain(kids[0]); return duoScore[0] - n0; })();
+    // snek
+    balloons = []; const sn = tridentBalloon(B); sn.td = false; sn.sn = true; sn.x = sn.dx = 180; sn.y = 300; sn.vy = 0; sn.sw = 0; balloons.push(sn);
+    const mine = Object.assign(mk({ x: 80, y: 500, i: B }), { vy: 100 }), theirs = Object.assign(mk({ x: 280, y: 500, i: A }), { vy: 100 });
+    balloons.push(mine, theirs);
+    popFree(0);
+    out.badge = { mine: $(duoCols.indexOf(B) === 0 ? 'dR' : 'dB').textContent.includes('🐌'), theirs: $(duoCols.indexOf(B) === 0 ? 'dB' : 'dR').textContent.includes('🐌') };
+    const y0 = [mine.y, theirs.y]; await wait(600);
+    out.slow = (y0[0] - mine.y) / Math.max(1, (y0[1] - theirs.y));
+    mine.y = 500; theirs.y = 500;
+    await wait(5000);
+    const y1 = [mine.y, theirs.y]; await wait(500);
+    out.after = (y1[0] - mine.y) / Math.max(1, (y1[1] - theirs.y));
+    out.badgeGone = !$('dR').textContent.includes('🐌') && !$('dB').textContent.includes('🐌');
+    return out;
+  }, MK);
+  check(`fontana a snek: kdyz na ne dojde rada, objevi se jako 10. balonek sve barvy (${r.fnFirst}, ${r.snFirst})`, r.fnFirst === 9 && r.snFirst === 9);
+  const bag = await page.evaluate(() => { duoBag = [[], []]; duoLastK = [null, null]; const seq = []; for (let k = 0; k < 120; k++) seq.push(nextColourKind(0)); let dup = 0; for (let k = 1; k < seq.length; k++) if (seq[k] === seq[k - 1]) dup++; let ok = 0; for (let k = 0; k < 120; k += 6) if (new Set(seq.slice(k, k + 6)).size === 6) ok++; return { dup, ok, kinds: new Set(seq).size }; });
+  check(`barevne specialy: stridaji se ze zamichaneho balicku (kazdy balicek vsech 6: ${bag.ok}/20, nikdy stejny po sobe: ${bag.dup})`, bag.ok === 20 && bag.dup === 0 && bag.kinds === 6);
+  const one = await page.evaluate(() => {
+    spawnT = 1e9; freeSince = 0; nextSpecial = 1e9; balloons = [];
+    duoNext = [1, 1]; duoSince = [0, 0]; duoBag = [[], []]; duoLastK = [null, null];
+    const cs = o => o.td || o.sd || o.fn || o.sn || o.rs || o.iv;
+    let max = 0, both = 0; for (let k = 0; k < 150; k++) { spawnFree(); for (const c of duoCols) max = Math.max(max, balloons.filter(o => cs(o) && o.i === c).length); both = Math.max(both, balloons.filter(cs).length); }
+    balloons = balloons.filter(o => !cs(o));
+    let next = false; for (let k = 0; k < 6 && !next; k++) { spawnFree(); next = balloons.some(cs); }
+    duoNext = [1e9, 1e9]; balloons = [];
+    return { max, both, next };
+  });
+  check(`barevne specialy: kazda barva ma na obrazovce nejvys jeden svuj (max ${one.max})`, one.max === 1);
+  check(`barevne specialy: kazdy hrac muze mit svuj soucasne (${one.both})`, one.both === 2);
+  check('barevne specialy: kdyz prvni zmizi, cekajici se hned objevi', one.next);
+  const fair = await page.evaluate(() => {
+    spawnT = 1e9; freeSince = 0; nextSpecial = 1e9; balloons = [];
+    duoSince = [0, 0]; duoNext = [duoNextN(), duoNextN()]; duoBag = [[], []]; duoLastK = [null, null];
+    const ks = ['td', 'sd', 'fn', 'sn', 'rs', 'iv'], seen = {}, life = [];
+    for (let k = 0; k < 160; k++) {
+      spawnFree(); const o = balloons[balloons.length - 1];
+      for (const f of ks) if (o[f]) { seen[f] = (seen[f] || 0) + 1; life.push([o, k + 8]); }
+      for (const [x, end] of life) if (end === k) { const i = balloons.indexOf(x); if (i >= 0) balloons.splice(i, 1); }
+      balloons = balloons.filter(x => ks.some(f => x[f]));
+    }
+    duoNext = [1e9, 1e9]; balloons = [];
+    return ks.map(k => k + ':' + (seen[k] || 0)).join(' ');
+  });
+  check(`barevne specialy: za jednu hru se dostane na vsechny druhy (${fair})`, fair.split(' ').every(x => +x.split(':')[1] >= 1));
+  check(`fontana: vystrikne 8 mensich balonku sve barvy (${r.kids}) a sama da bod`, r.kids === 8 && r.small && r.gain === 1);
+  check(`fontana: balonky se rozletí do stran (az ${Math.round(r.spread)} px)`, r.spread > 60);
+  check('fontana: balonky z fontany se pocitaji majiteli barvy', r.kidsPop === 1);
+  check(`snek: balonky jeho barvy zpomali (rychlost ${r.slow.toFixed(2)} souperovy)`, r.slow < .5);
+  check('snek: u pocitadla majitele sviti sneček, u soupere ne', r.badge.mine && !r.badge.theirs);
+  check(`snek: po 5 s je rychlost zpet normalni (${r.after.toFixed(2)}) a sneček zmizi`, r.after > .85 && r.badgeGone);
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go'); await page.waitForTimeout(200);
+  check('fontana a snek: v Bumu pro jednoho se neobjevuji', await page.evaluate(() => { balloons = []; freeSince = 0; nextSpecial = 1e9; for (let k = 0; k < 300; k++) spawnFree(); return !balloons.some(o => o.fn || o.sn); }));
+  check('fontana a snek: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Rychlost a neviditelnost (hra pro dva): rychlost (každý 18.–22. balonek barvy) zrychlí soupeřovy balonky na obrazovce;
+// neviditelnost (každý 22.–26.) z nich nechá jen tenký obrys (dají se dál praskat).
+async function bumRychlostNeviditelnost() {
+  const { browser, page, errors } = await launch();
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go2'); await page.waitForTimeout(200);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    spawnT = 1e9; freeSince = 0; nextSpecial = 1e9;
+    const first = (flag) => { balloons = []; duoNext = [10, 10]; duoSince = [0, 0]; duoBag = [[flag], [flag]]; duoLastK = [null, null]; const cnt = {}; cnt[duoCols[0]] = 0; cnt[duoCols[1]] = 0; for (let k = 0; k < 200; k++) { const n = balloons.length; spawnFree(); const o = balloons[n]; if (o[flag]) return cnt[o.i]; cnt[o.i]++; } return null; };
+    const off = () => { duoNext = [1e9, 1e9]; duoSince = [0, 0]; };
+    out.rsFirst = first('rs'); out.ivFirst = first('iv'); out.ranges = true;
+    off();
+    const A = duoCols[0], B = duoCols[1];
+    // rychlost: hrac A praskne -> souperovy (B) zrychli
+    balloons = []; const rs = tridentBalloon(A); rs.td = false; rs.rs = true; rs.x = rs.dx = 180; rs.y = 300; rs.vy = 0; rs.sw = 0; balloons.push(rs);
+    const mine = Object.assign(mk({ x: 80, y: 600, i: A }), { vy: 80 }), theirs = Object.assign(mk({ x: 280, y: 600, i: B }), { vy: 80 });
+    balloons.push(mine, theirs);
+    popFree(0);
+    const y0 = [mine.y, theirs.y]; await wait(500);
+    out.fast = (y0[1] - theirs.y) / Math.max(1, (y0[0] - mine.y));
+    // neviditelnost: hrac B praskne -> souperovy (A) zneviditelni
+    balloons = []; const iv = tridentBalloon(B); iv.td = false; iv.iv = true; iv.x = iv.dx = 180; iv.y = 300; iv.vy = 0; iv.sw = 0; balloons.push(iv);
+    const a1 = mk({ x: 90, y: 200, i: A }), b1 = mk({ x: 270, y: 200, i: B }); balloons.push(a1, b1);
+    popFree(0);
+    out.ghost = a1.ghost === true && !b1.ghost;
+    const al = []; for (let k = 0; k < 400; k++) al.push(ghostAlpha(a1, k * .01));
+    out.amin = Math.min(...al); out.amax = Math.max(...al); out.rare = al.filter(v => v > .2).length / al.length;
+    const keep = balloons, t0 = t; balloons = [a1];
+    let lo = 0; for (let k = 0; k < 400; k++) if (ghostAlpha(a1, k * .01) < .1) { lo = k * .01; break; }
+    t = lo; parts = []; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); draw();
+    out.center = cx.getImageData(Math.round(a1.dx * dpr), Math.round(a1.y * dpr), 1, 1).data[3];
+    t = t0; balloons = keep;
+    const s0 = duoScore[0], rc = cv.getBoundingClientRect();
+    cv.dispatchEvent(new PointerEvent('pointerdown', { clientX: rc.left + a1.dx, clientY: rc.top + a1.y, bubbles: true }));
+    out.tapGhost = !balloons.includes(a1) && duoScore[0] - s0 === 1;
+    return out;
+  }, MK);
+  check(`rychlost a neviditelnost: kdyz na ne dojde rada, objevi se jako 10. balonek sve barvy (${r.rsFirst}, ${r.ivFirst})`, r.rsFirst === 9 && r.ivFirst === 9);
+  check(`rychlost: souperovy balonky letí rychleji (${r.fast.toFixed(2)}x), vlastni ne`, r.fast > 2);
+  check('neviditelnost: souperovy balonky zneviditelni, vlastni ne', r.ghost);
+  check(`neviditelnost: balonek je skoro pruhledny (pruhlednost ${r.amin.toFixed(2)}, stred ${r.center}/255)`, r.amin < .1 && r.center < 40);
+  check(`neviditelnost: obcas na chvilku probleskne (az ${r.amax.toFixed(2)}, jen ${Math.round(r.rare * 100)} % casu)`, r.amax > .25 && r.rare > 0 && r.rare < .25);
+  check('neviditelnost: neviditelny balonek jde porad prasknout a da bod majiteli', r.tapGhost);
+  await page.click('#home'); await page.waitForTimeout(500);
+  await page.click('#mFree'); await page.waitForTimeout(250); await page.click('#go'); await page.waitForTimeout(200);
+  check('rychlost a neviditelnost: v Bumu pro jednoho se neobjevuji', await page.evaluate(() => { balloons = []; freeSince = 0; nextSpecial = 1e9; for (let k = 0; k < 300; k++) spawnFree(); return !balloons.some(o => o.rs || o.iv); }));
+  check('rychlost a neviditelnost: bez chyb v konzoli', errors.length === 0);
+  await browser.close();
+}
+
+// Chobotnice: tyrkysový balonek s chobotničkou; po prasknutí zůstane chobotnička a chapadly přitáhne tři nejbližší balonky
+// k sobě a praskne je.
+async function bumChobotnice() {
+  const { browser, page, errors } = await launch();
+  await openBum(page);
+  const r = await page.evaluate(async (MKs) => {
+    const mk = eval(MKs), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    spawnT = 1e9; balloons = []; parts = []; octos = [];
+    spawnSpecial('octopus'); const m = balloons[0]; out.flag = !!m.oc;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H); m.x = m.dx = 100; m.y = 100; m.vy = 0; m.sw = 0; draw();
+    const px = cx.getImageData(Math.round((100 - m.rx * .7) * dpr), Math.round((100 + m.ry * .55) * dpr), 1, 1).data; out.col = [px[0], px[1], px[2]];
+    balloons = [];
+    const X = W / 2, Y = H / 2;
+    balloons.push(Object.assign(mk({ x: X, y: Y, i: 0 }), { oc: true }));
+    const near = [[X - 90, Y - 60], [X + 100, Y - 20], [X + 10, Y + 120], [X - 40, Y + 150]].map(([x, y], k) => mk({ x, y, i: k + 1 }));
+    const far = [[30, 70], [W - 30, H - 70]].map(([x, y], k) => mk({ x, y, i: k + 4 }));
+    balloons.push(...near, ...far);
+    window.os = 0; const oo = octoSnd; octoSnd = (...a) => { window.os++; oo(...a); };
+    const c0 = freeCount; popFree(0);
+    out.octo = octos.length === 1; out.snd = window.os; const nGrab = octos[0].tg.length; out.nGrab = nGrab;
+    const grabbedSet = octos[0].tg.map(g => g.o), all = near.concat(far), rest = all.filter(o => !grabbedSet.includes(o));
+    const nearest = all.slice().sort((a, b) => Math.hypot(a.dx - X, a.y - Y) - Math.hypot(b.dx - X, b.y - Y))[0];
+    out.hasNearest = grabbedSet.includes(nearest);
+    const dAll = all.map(o => Math.hypot(o.dx - X, o.y - Y));
+    const d0 = near.map(o => Math.hypot(o.dx - X, o.y - Y));
+    await wait(650);
+    out.grabbed = grabbedSet.every(o => o.held || !balloons.includes(o)) && rest.every(o => !o.held);
+    const moved = grabbedSet.map(o => balloons.includes(o) ? dAll[all.indexOf(o)] - Math.hypot(o.dx - X, o.y - Y) : 999);
+    out.closer = moved[0] > 10; out.oneAtTime = moved.slice(1).every(m => Math.abs(m) < 2);
+    out.octoStill = octos.length === 1;
+    await wait(800);
+    out.firstGone = !balloons.includes(grabbedSet[0]); out.othersLeft = grabbedSet.slice(1).filter(o => balloons.includes(o)).length;
+    await wait(3800);
+    out.nearGone = grabbedSet.every(o => !balloons.includes(o)); out.farStay = rest.every(o => balloons.includes(o));
+    out.gained = freeCount - c0;
+    await wait(900);
+    out.octoGone = octos.length === 0; out.held = balloons.some(o => o.held);
+    // pocet chycenych je nahodne 3 nebo 4: 1 az 2 nejblizsi a zbytek nahodne z cele obrazovky
+    const ns = new Set(), nearK = new Set(); let farPick = 0, nearestAlways = true, nearestHits = 0;
+    for (let k = 0; k < 60; k++) {
+      balloons = []; octos = []; const z = Object.assign(mk({ x: X, y: Y, i: 0 }), { oc: true }); balloons.push(z);
+      const ring = []; for (let j = 0; j < 12; j++) { const an = j / 12 * 6.283, d = 60 + j * 12; ring.push(mk({ x: X + Math.cos(an) * Math.min(d, W / 2 - 30), y: Y + Math.sin(an) * d, i: 1 })); }
+      balloons.push(...ring); popFree(0);
+      const g = octos[0].tg.map(t => t.o), sorted = ring.slice().sort((a, b) => Math.hypot(a.dx - X, a.y - Y) - Math.hypot(b.dx - X, b.y - Y));
+      ns.add(g.length); if (!g.includes(sorted[0])) nearestAlways = false; else nearestHits++;
+      let nn = 0; while (nn < g.length && g.includes(sorted[nn])) nn++; nearK.add(Math.min(nn, 2));
+      if (g.some(o => sorted.indexOf(o) >= 4)) farPick++;
+      for (const o of ring) o.held = false;
+    }
+    out.ns = [...ns].sort().join(','); out.nearestAlways = nearestAlways; out.nearestHits = nearestHits; out.farPick = farPick; octos = []; balloons = [];
+    // jen jeden balonek kolem: chyti jen ten
+    balloons = []; octos = [];
+    balloons.push(Object.assign(mk({ x: X, y: Y, i: 0 }), { oc: true }), mk({ x: X + 80, y: Y, i: 1 }));
+    popFree(0); await wait(2300);
+    out.single = balloons.length === 0;
+    return out;
+  }, MK);
+  check('chobotnice: balonek ma priznak oc', r.flag);
+  check(`chobotnice: balonek je morsky tyrkysovy (${r.col})`, r.col[1] > 110 && r.col[2] > 100 && r.col[0] < 60);
+  check('chobotnice: po prasknuti zustane chobotnicka a ozve se zvuk', r.octo && r.snd >= 1);
+  check(`chobotnice: chapadla chyti ${r.nGrab} balonky, ostatni ne`, r.grabbed && r.nGrab >= 3 && r.nGrab <= 5);
+  check(`chobotnice: vybira uplne nahodne odkudkoli (nejblizsi chycen jen v ${r.nearestHits}/60, vzdalene v ${r.farPick}/60)`, r.nearestHits < 45 && r.farPick >= 30);
+  check(`chobotnice: pocet chycenych je nahodne 3 az 5 (${r.ns})`, r.ns === '3,4,5');
+  check('chobotnice: chycene balonky se pritahuji k chobotnici', r.closer);
+  check('chobotnice: chyta balonky po jednom (nejdriv se pritahuje jen prvni)', r.oneAtTime);
+  check(`chobotnice: prvni uz praskl, dalsi jeste cekaji (${r.othersLeft})`, r.firstGone && r.othersLeft >= 1);
+  check(`chobotnice: u chobotnice prasknou, ostatni zustanou (+${r.gained} vcetne chobotnice)`, r.nearGone && r.farStay && r.gained === 1 + r.nGrab);
+  check('chobotnice: chobotnicka pak zmizi a nic nedrzi', r.octoStill && r.octoGone && !r.held);
+  check('chobotnice: s jedinym balonkem chyti jen ten', r.single);
+  check('chobotnice: bez chyb v konzoli', errors.length === 0);
   await browser.close();
 }
 
@@ -1565,6 +1976,12 @@ async function bumZvukEfektu() {
 }
 
 (async () => {
+  await bumChobotnice();
+  await bumDvaHraci();
+  await bumRychlostNeviditelnost();
+  await bumFontanaSnek();
+  await bumStit();
+  await bumTrojzubec();
   await foukaniBezKlepnuti();
   await bumHolinky();
   await bumDuha();
